@@ -32,7 +32,7 @@ Playgroundの［エクスポート…］内にある［ローカルファイル�
 
 保存先は既存のstext/2 JSONに限定し、IDの一致確認と書き込み直前の内容比較で、取り違え・外部変更による上書きを防ぎます。選択だけでは書き込まず、ブラウザー内自動保存からも独立しています。連携情報はブラウザー内作品IDごとにメモリーで保持し、再読み込み後は選び直します。素材、Git操作、公開データの更新は対象外です。旧シナリオは再変換による上書きにも注意してください。
 
-実装は `apps/playground/src/localFileSync.ts`（ファイル操作・作品別連携）、`WorkspaceMenus.tsx`（表示）、`App.tsx`（編集・切替の制御）です。OSのファイル選択・権限操作は自動テストでAPIをモックし、外部変更・ID不一致・失敗時の通知・多重操作を検証します。詳しくは[個別仕様](spec/playground-local-file-sync.md)と[マニュアル](manual-playground.md#手元のリポジトリへjsonを反映する管理者向け)を参照してください。
+実装は `apps/playground/src/localFileSync.ts`（ファイル操作・作品別連携）、`WorkspaceMenus.tsx`（表示）、`App.tsx`（編集・切替の制御）です。OSのファイル選択・権限操作は自動テストでAPIをモックし、外部変更・ID不一致・失敗時の通知・多重操作を検証します。詳しくは[個別仕様](spec/playground-local-file-sync.md)と[マニュアル](manual-playground-save-export.md#手元のリポジトリへjsonを反映する管理者向け)を参照してください。
 
 ### 作品提出フォーム
 
@@ -248,12 +248,13 @@ Playground のヘルプ（各欄の「?」や項目名のダブルクリック�
 | `/stext-next/playground/` | Playground（`apps/playground/dist`。シナリオと素材はプレイヤーのものを使う） |
 | `/stext-next/manual/` | マニュアル一覧 |
 | `/stext-next/manual/player.html` | プレイヤーのマニュアル（`docs/manual-player.md` から生成） |
-| `/stext-next/manual/playground.html` | Playgroundのマニュアル（`docs/manual-playground.md` から生成） |
+| `/stext-next/manual/playground.html` | Playgroundの入門・マニュアル案内（`docs/manual-playground.md` から生成） |
+| `/stext-next/manual/playground-*.html` | Playgroundの目的別マニュアル（`docs/manual-playground-*.md` から生成） |
 | `/stext-next/prototype/design/index.html` | デザインプロトタイプ（これまでと同じ URL） |
 | `/stext-next/schema/scenario.v2.json` | シナリオの JSON Schema（各シナリオの `$schema` が指す URL） |
 | `/stext-next/schema/scenario-index.v1.json` | 書庫一覧の JSON Schema（VS Code のワークスペース設定から参照） |
 
-マニュアルの画像は `docs/image/`、スタイルは `docs/manual.css` を使います。本文は `marked` で HTML に変換し、プレイヤーと同じビルド済みスタイルを読み込んで羊皮紙の画面に近い見た目で公開します。
+マニュアルの画像は `docs/image/`、スタイルは `docs/manual.css` を使います。本文は `marked` で HTML に変換し、マニュアル間の Markdown リンクを公開先の HTML へのリンクに変換します。プレイヤーと同じビルド済みスタイルを読み込んで羊皮紙の画面に近い見た目で公開します。
 
 手元で同じものを作るには `npm run build:site` を実行します。
 

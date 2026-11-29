@@ -24,7 +24,35 @@ const playground = root('apps/playground/dist');
 const manuals = [
   { slug: 'player', title: 'ソーサリアン Text の遊び方', source: 'docs/manual-player.md' },
   { slug: 'playground', title: 'Playground入門', source: 'docs/manual-playground.md' },
+  {
+    slug: 'playground-check-play',
+    title: 'Playground：検査と試遊',
+    source: 'docs/manual-playground-check-play.md',
+  },
+  {
+    slug: 'playground-authoring',
+    title: 'Playground：シナリオの編集',
+    source: 'docs/manual-playground-authoring.md',
+  },
+  {
+    slug: 'playground-assets',
+    title: 'Playground：画像・音声素材',
+    source: 'docs/manual-playground-assets.md',
+  },
+  {
+    slug: 'playground-save-export',
+    title: 'Playground：保存とエクスポート',
+    source: 'docs/manual-playground-save-export.md',
+  },
+  {
+    slug: 'playground-submission',
+    title: 'Playground：作品の提出',
+    source: 'docs/manual-playground-submission.md',
+  },
 ];
+const manualLinks = new Map(
+  manuals.map(({ source, slug }) => [source.replace(/^docs\//, ''), `${slug}.html`]),
+);
 
 for (const dist of [player, playground]) {
   if (!existsSync(`${dist}/index.html`)) {
@@ -70,7 +98,16 @@ const pageStart = (title) => `<!doctype html>
 
 for (const { slug, title, source } of manuals) {
   const markdown = readFileSync(root(source), 'utf8');
-  const content = marked.parse(markdown, { gfm: true, async: false });
+  const content = marked.parse(markdown, {
+    gfm: true,
+    async: false,
+    walkTokens(token) {
+      if (token.type !== 'link') return;
+      const [path, fragment] = token.href.split('#', 2);
+      const target = manualLinks.get(path);
+      if (target) token.href = fragment === undefined ? target : `${target}#${fragment}`;
+    },
+  });
   writeFileSync(
     `${manualSite}/${slug}.html`,
     `${pageStart(title)}

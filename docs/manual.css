@@ -21,7 +21,10 @@
 
 .manual-content h1,
 .manual-content h2,
-.manual-content h3 {
+.manual-content h3,
+.manual-content h4,
+.manual-content h5,
+.manual-content h6 {
   color: var(--ink);
   font-family: var(--f-book);
   line-height: 1.5;
@@ -42,9 +45,29 @@
 }
 
 .manual-content h3 {
-  margin: 1.8em 0 0.6em;
+  margin: 2em 0 0.75em;
+  padding: 0.35em 0.65em;
+  border-left: 4px solid var(--ink-soft);
+  background: color-mix(in srgb, var(--page-edge) 30%, transparent);
+  font-size: 1.25rem;
+}
+
+.manual-content h4 {
+  margin: 1.8em 0 0.65em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px dashed var(--page-edge);
+  font-size: 1.1rem;
+}
+
+.manual-content h5 {
+  margin: 1.6em 0 0.5em;
+  font-size: 1rem;
+}
+
+.manual-content h6 {
+  margin: 1.5em 0 0.5em;
   color: var(--ink-soft);
-  font-size: 1.2rem;
+  font-size: 0.95rem;
 }
 
 .manual-content p,
