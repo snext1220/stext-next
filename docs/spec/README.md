@@ -22,7 +22,7 @@
 | [playground-backspace-navigation.md](./playground-backspace-navigation.md) | Playground 編集中の Backspace によるページ離脱の防止仕様（実装済み） |
 | [playground-choice-condition-options.md](./playground-choice-condition-options.md) | Playground 選択肢条件の入力候補拡充仕様（実装済み） |
 | [playground-large-scenario-performance.md](./playground-large-scenario-performance.md) | Playground 大規模シナリオの入力応答改善仕様（第1〜3段階実装済み、追加の入力・描画改善は後続段階） |
-| [playground-authoring-testplay-improvements.md](./playground-authoring-testplay-improvements.md) | Issue #16 のPlayground編集・試遊改善要望（承認済み・未実装） |
+| [playground-authoring-testplay-improvements.md](./playground-authoring-testplay-improvements.md) | Issue #16 のPlayground編集・試遊改善要望（試遊状態簡素化は番外編、承認済み・未実装） |
 | [scenario-zip-merge.md](./scenario-zip-merge.md) | 分冊シナリオ分割・ZIP統合所の仕様 |
 | [playground-flow-group-filter.md](./playground-flow-group-filter.md) | Playground フロー図のグループ絞り込み仕様案（未承認・未実装、実装保留） |
 | [site-banner-placement.md](./site-banner-placement.md) | サイト紹介イラスト・バナーの配置仕様（実装済み） |
