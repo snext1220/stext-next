@@ -38,14 +38,23 @@ function EditableSceneEditor({ text }: { text: string }) {
   );
 }
 
-function EditableChoiceSceneEditor({ initial }: { initial: DraftScenario }) {
+function EditableChoiceSceneEditor({
+  initial,
+  onUpdate,
+}: {
+  initial: DraftScenario;
+  onUpdate?: (next: DraftScenario) => void;
+}) {
   const [current, setCurrent] = useState(initial);
   const scene = current.scenes[0]!;
   return (
     <SceneEditor
       scenario={current}
       scene={scene}
-      onChange={setCurrent}
+      onChange={(next) => {
+        setCurrent(next);
+        onUpdate?.(next);
+      }}
       onRenamed={vi.fn()}
       onDelete={vi.fn()}
       onAddScene={vi.fn()}
@@ -54,6 +63,66 @@ function EditableChoiceSceneEditor({ initial }: { initial: DraftScenario }) {
 }
 
 describe('SceneEditor settings', () => {
+  it('keeps stars input editable while storing complete values and unfinished drafts', () => {
+    const onUpdate = vi.fn();
+    const initial: DraftScenario = {
+      ...scenario,
+      scenes: [{ ...scenario.scenes[0]!, effects: { hp: 5 } }],
+    };
+    const { unmount } = render(<EditableChoiceSceneEditor initial={initial} onUpdate={onUpdate} />);
+    const input = screen.getByLabelText<HTMLInputElement>('星');
+    let text = '';
+    for (const character of '2,2,2,2,2,2,2') {
+      text += character;
+      fireEvent.change(input, { target: { value: text } });
+      expect(input.value).toBe(text);
+    }
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].effects).toEqual({
+      hp: 5,
+      stars: [2, 2, 2, 2, 2, 2, 2],
+    });
+
+    for (const value of ['-', '-2', '-2,', '-2,3']) {
+      fireEvent.change(input, { target: { value } });
+      expect(input.value).toBe(value);
+    }
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].effects.stars).toEqual([-2, 3]);
+    for (const value of ['d', 'di', 'div', 'div2']) {
+      fireEvent.change(input, { target: { value } });
+      expect(input.value).toBe(value);
+      expect(onUpdate.mock.lastCall?.[0].scenes[0].effects.stars).toBe(value);
+    }
+
+    fireEvent.change(input, { target: { value: '2,' } });
+    const unfinished: DraftScenario = onUpdate.mock.lastCall![0];
+    expect(unfinished.scenes[0]!.effects?.stars).toBe('2,');
+    unmount();
+    render(<EditableChoiceSceneEditor initial={unfinished} onUpdate={onUpdate} />);
+    expect(screen.getByLabelText<HTMLInputElement>('星').value).toBe('2,');
+    fireEvent.change(screen.getByLabelText('星'), { target: { value: '' } });
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].effects).toEqual({ hp: 5 });
+  });
+
+  it('reflects externally restored stars values', () => {
+    const scene = { ...scenario.scenes[0]!, effects: { stars: [1, 2] } };
+    const props = {
+      scenario: { ...scenario, scenes: [scene] },
+      scene,
+      onChange: vi.fn(),
+      onRenamed: vi.fn(),
+      onDelete: vi.fn(),
+      onAddScene: vi.fn(),
+    };
+    const { rerender } = render(<SceneEditor {...props} />);
+    expect(screen.getByLabelText<HTMLInputElement>('星').value).toBe('1, 2');
+
+    const restored = { ...scene, effects: { stars: [3, 4] } };
+    rerender(
+      <SceneEditor {...props} scenario={{ ...scenario, scenes: [restored] }} scene={restored} />,
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('星').value).toBe('3, 4');
+  });
+
   it('sets one selected achievement and still allows manual editing and clearing', () => {
     const initial: DraftScenario = {
       ...scenario,

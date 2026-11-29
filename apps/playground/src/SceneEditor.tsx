@@ -120,6 +120,41 @@ const STATE_OPTIONS = [
   ['-all', 'すべて治す'],
 ] as const;
 
+function StarsField({
+  value,
+  onChange,
+}: {
+  value: Effects['stars'];
+  onChange: (value: Effects['stars']) => void;
+}) {
+  const format = (stars: Effects['stars']) =>
+    Array.isArray(stars) ? stars.join(', ') : (stars ?? '');
+  const [draft, setDraft] = useState(() => ({ source: value, text: format(value) }));
+  if (draft.source !== value) {
+    setDraft({ source: value, text: format(value) });
+  }
+
+  return (
+    <TextField
+      label="星"
+      help="effects.stars"
+      value={draft.text}
+      onChange={(text) => {
+        const trimmed = text.trim();
+        const stars =
+          trimmed === ''
+            ? undefined
+            : /^[+-]?\d+(?:\s*,\s*[+-]?\d+)*$/.test(trimmed)
+              ? toList(trimmed).map(Number)
+              : text;
+        setDraft({ source: stars, text });
+        onChange(stars);
+      }}
+      placeholder="月,火,水,木,金,土,太 / div2"
+    />
+  );
+}
+
 export interface SceneEditorProps {
   scenario: Scenario;
   scene: Scene;
@@ -345,24 +380,7 @@ export function SceneEditor({
               placeholder="1 / @5 / -3..-1"
             />
           ))}
-          <TextField
-            label="星"
-            help="effects.stars"
-            value={Array.isArray(e.stars) ? e.stars.join(', ') : e.stars}
-            onChange={(v) =>
-              setEffects(
-                {
-                  stars: v.trim().startsWith('div')
-                    ? v.trim()
-                    : v.trim() === ''
-                      ? undefined
-                      : toList(v).map(Number),
-                },
-                'stars',
-              )
-            }
-            placeholder="月,火,水,木,金,土,太 / div2"
-          />
+          <StarsField value={e.stars} onChange={(stars) => setEffects({ stars }, 'stars')} />
           <SelectField
             label="状態異常"
             help="effects.state"
