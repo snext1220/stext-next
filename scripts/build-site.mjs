@@ -22,7 +22,7 @@ const site = root('site');
 const player = root('apps/player/dist');
 const playground = root('apps/playground/dist');
 const manuals = [
-  { slug: 'player', title: 'ソーサリアン Text の遊び方', source: 'docs/manual-player.md' },
+  { slug: 'player', title: 'ソーサリアン NText の遊び方', source: 'docs/manual-player.md' },
   { slug: 'playground', title: 'Playground入門', source: 'docs/manual-playground.md' },
   {
     slug: 'playground-check-play',

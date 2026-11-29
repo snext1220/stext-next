@@ -793,6 +793,7 @@
   {
     "id": "ramidia",
     "title": "ラミディアの魔法使い",
+    "v2": true,
     "listed": true,
     "scenes": 180,
     "results": 3,
@@ -959,6 +960,7 @@
   {
     "id": "zero",
     "title": "ゼロの創造",
+    "v2": true,
     "listed": true,
     "scenes": 160,
     "results": 3,
