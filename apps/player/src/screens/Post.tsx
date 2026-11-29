@@ -75,12 +75,11 @@ export function Post({ section }: { section?: string }) {
             素材と資料を見る
           </a>
         </div>
-        <h3>旧形式のシナリオ</h3>
+        <h3>大きなシナリオ（分冊）</h3>
         <p>
-          旧 Playground（Playground Flow／Editor）や旧形式（scenario.xml）で書いたシナリオは、「
-          <a href={href({ name: 'convert' })}>記録の変換所</a>
-          」で新しい形式（stext/2）に変換して、そのまま遊んだり保存したりできます。保存したファイルは
-          Playground で開いて、続きを書けます。
+          Playgroundでは、目安として約1,000シーンまでの編集をお勧めします（2,000シーンでも編集できることは確認していますが、条件によっては動作がモッサリするかもしれません）。動作が遅いなと感じたら、「
+          <a href={href({ name: 'merge' })}>分冊シナリオ分割・統合所</a>
+          」で作品を分割して編集することも可能です。完成した分冊のZIPは、同じページで一つのZIPに統合してから投稿します。
         </p>
       </DocSection>
 

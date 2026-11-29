@@ -12,7 +12,7 @@ export const MANUALS = {
 };
 
 /** シナリオの投稿先（GitHub Discussions のスレッドに返信する） */
-export const POST_THREAD = 'https://github.com/snext1220/stext/discussions/299';
+export const POST_THREAD = 'https://github.com/snext1220/stext-next/discussions/21';
 
 /** このリポジトリ */
 export const REPOSITORY = 'https://github.com/snext1220/stext-next';

@@ -90,6 +90,14 @@ export function Materials() {
           ))}
         </ul>
 
+        <h3>旧形式のシナリオ</h3>
+        <p>
+          旧 Playground（Playground Flow／Editor）や旧形式（scenario.xml）で書いたシナリオは、「
+          <a href={href({ name: 'convert' })}>記録の変換所</a>
+          」で新しい形式（stext/2）に変換して、そのまま遊んだり保存したりできます。保存したファイルは
+          Playground で開いて、続きを書けます。
+        </p>
+
         <h3>書き方の資料</h3>
         <ul>
           <li>

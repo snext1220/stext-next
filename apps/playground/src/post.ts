@@ -1,7 +1,7 @@
 import type { DraftScenario as Scenario } from '@stext/schema';
 
 export const SUBMISSION_ENDPOINT = 'https://form.os7.biz/form/submit/';
-export const DISCUSSION_URL = 'https://github.com/snext1220/stext/discussions/299';
+export const DISCUSSION_URL = 'https://github.com/snext1220/stext-next/discussions/21';
 
 export const FORM_HIDDEN_FIELDS = {
   form_id: '261098',

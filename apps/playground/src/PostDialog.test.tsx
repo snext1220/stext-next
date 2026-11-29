@@ -44,6 +44,9 @@ describe('PostDialog', () => {
     expect(container.querySelector('[name="form_id"]')?.getAttribute('value')).toBe('261098');
     expect(screen.getByRole('link', { name: 'メールフォーム 『オレンジフォーム』' })).toBeTruthy();
     const fallback = screen.getByRole('link', { name: 'GitHub Discussionから投稿' });
+    expect(fallback.getAttribute('href')).toBe(
+      'https://github.com/snext1220/stext-next/discussions/21',
+    );
     expect(container.querySelector('form')!.lastElementChild?.contains(fallback)).toBe(true);
     expect(screen.queryByRole('button', { name: 'GitHub用の提出文をコピー' })).toBeNull();
     const downloadHint = screen.getByText(

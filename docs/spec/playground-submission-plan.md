@@ -197,7 +197,7 @@ Playground内で入力を確認し、［作品を提出］ボタンで別タブ�
 - 成否が不明な場合の問い合わせ方法を示す。連打・再投稿による重複の可能性は管理者側でも確認する。
 - 投稿機能が正しく動作しない場合は、ダイアログ下部の補足リンクから既存のGitHub Discussions経由で提出できるようにする。公開の投稿欄へ連絡先やダウンロード情報を書かないよう注意を添える。
 
-代替の提出先：<https://github.com/snext1220/stext/discussions/299>
+代替の提出先：<https://github.com/snext1220/stext-next/discussions/21>
 
 ## 6. ZIPの構成
 

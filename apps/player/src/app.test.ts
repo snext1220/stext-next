@@ -12,6 +12,8 @@ describe('router', () => {
     expect(parseRoute('#/play/scepter')).toEqual({ name: 'play', id: 'scepter' });
     expect(parseRoute('#/create/baku01')).toEqual({ name: 'create', id: 'baku01' });
     expect(parseRoute('#/convert')).toEqual({ name: 'convert' });
+    expect(parseRoute('#/merge')).toEqual({ name: 'merge' });
+    expect(href({ name: 'merge' })).toBe('#/merge');
     expect(parseRoute('')).toEqual({ name: 'library' });
     expect(href({ name: 'play', id: 'local-a b' })).toBe('#/play/local-a%20b');
   });

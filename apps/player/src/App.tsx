@@ -23,6 +23,7 @@ import {
 
 // 変換所は変換器（XML パーサを含む）を使うので、開いたときに読み込む
 const Convert = lazy(() => import('./screens/Convert.js').then((m) => ({ default: m.Convert })));
+const Merge = lazy(() => import('./screens/Merge.js').then((m) => ({ default: m.Merge })));
 // 音楽室や案内ページの読み物は遊ぶのに要らないので、開いたときに読み込む
 const Music = lazy(() => import('./screens/Music.js').then((m) => ({ default: m.Music })));
 const About = lazy(() => import('./screens/About.js').then((m) => ({ default: m.About })));
@@ -45,6 +46,7 @@ const LAZY_PAGES: readonly Route['name'][] = [
   'gallery',
   'staff',
   'materials',
+  'merge',
 ];
 
 export function App() {
@@ -156,6 +158,7 @@ export function App() {
             {route.name === 'gallery' && <Gallery />}
             {route.name === 'staff' && <Staff />}
             {route.name === 'materials' && <Materials />}
+            {route.name === 'merge' && <Merge />}
           </Suspense>
         )}
         {route.name === 'convert' && (

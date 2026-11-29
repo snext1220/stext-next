@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 export const SIMPLE_PAGES = [
   'records',
   'convert',
+  'merge',
   'music',
   'materials',
   'recruit',

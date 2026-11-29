@@ -219,7 +219,7 @@ describe('guide and toolbox pages', () => {
     expect(submitImage.parentElement?.classList.contains('doc-float')).toBe(true);
     expect(
       screen.getByRole('link', { name: 'GitHub から投稿する（要ログイン）' }).getAttribute('href'),
-    ).toBe('https://github.com/snext1220/stext/discussions/299');
+    ).toBe('https://github.com/snext1220/stext-next/discussions/21');
     expect(screen.queryByLabelText('zip のフォルダー構成')).toBeNull();
     expect(screen.getByRole('link', { name: '素材と資料を見る' }).getAttribute('href')).toBe(
       '#/materials',
@@ -230,9 +230,11 @@ describe('guide and toolbox pages', () => {
     expect(screen.getByRole('link', { name: '募集中の企画を見る' }).getAttribute('href')).toBe(
       '#/recruit',
     );
-    expect(screen.getByRole('link', { name: '記録の変換所' }).getAttribute('href')).toBe(
-      '#/convert',
-    );
+    expect(screen.queryByRole('link', { name: '記録の変換所' })).toBeNull();
+    const mergeLink = screen.getByRole('link', { name: '分冊シナリオ分割・統合所' });
+    expect(mergeLink.getAttribute('href')).toBe('#/merge');
+    expect(mergeLink.closest('.post-playground-actions')).toBeNull();
+    expect(screen.getByRole('heading', { name: '大きなシナリオ（分冊）' })).toBeTruthy();
     expect(
       [...container.querySelector('.end-actions')!.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
@@ -255,6 +257,13 @@ describe('guide and toolbox pages', () => {
     cleanup();
     const materials = render(<Materials />);
     expect(materials.container.querySelectorAll('.face-grid a[download]')).toHaveLength(24);
+    expect(screen.getByRole('link', { name: '記録の変換所' }).getAttribute('href')).toBe(
+      '#/convert',
+    );
+    const headings = [...materials.container.querySelectorAll('h3')].map(
+      (heading) => heading.textContent,
+    );
+    expect(headings.indexOf('書き方の資料')).toBe(headings.indexOf('旧形式のシナリオ') + 1);
   });
 });
 
