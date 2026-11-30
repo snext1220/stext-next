@@ -17,6 +17,7 @@ Playgroundは、ブラウザーで動く「ソーサリアン NText」のシナ�
 | 目的 | ページ |
 |---|---|
 | 初めて短い作品を作る | このページ（入門） |
+| AIと一緒にシナリオを作る | [AIとシナリオを作ろう](manual-ai-authoring.md) |
 | 設定を検査し、試遊する | [検査と試遊](manual-playground-check-play.md) |
 | 条件分岐や敵を設定し、編集機能を使う | [シナリオの編集](manual-playground-authoring.md) |
 | 画像・音声を登録する | [画像・音声素材](manual-playground-assets.md) |

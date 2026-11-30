@@ -72,6 +72,9 @@ export function App() {
   const { scenario } = store;
   const [settingsLoad] = useState(loadPlaygroundSettings);
   const [autoInspection, setAutoInspection] = useState(settingsLoad.settings.autoInspection);
+  const [otherScenarioResults, setOtherScenarioResults] = useState(
+    () => settingsLoad.settings.otherScenarioResults ?? {},
+  );
   const localFile = useLocalFileSync(store.projectId, scenario);
   const [readingFile, setReadingFile] = useState(false);
   const fileReading = useRef(false);
@@ -432,6 +435,13 @@ export function App() {
     );
     setAutoInspection(enabled);
     if (!savePlaygroundSettings({ autoInspection: enabled })) {
+      flash('設定を保存できませんでした。変更はこのタブを閉じるまで有効です。');
+    }
+  };
+
+  const updateOtherScenarioResults = (results: Record<string, string[]>) => {
+    setOtherScenarioResults(results);
+    if (!savePlaygroundSettings({ otherScenarioResults: results })) {
       flash('設定を保存できませんでした。変更はこのタブを閉じるまで有効です。');
     }
   };
@@ -940,6 +950,10 @@ export function App() {
                 resourceUrls={resourceUrls}
                 scenarioResultTotals={scenarioResultTotals}
                 scenarioIndexError={scenarioIndexError}
+                publishedScenarios={published}
+                scenarioIndexReady={scenarioResultTotals !== null || scenarioIndexError !== null}
+                otherScenarioResults={otherScenarioResults}
+                onOtherScenarioResultsChange={updateOtherScenarioResults}
               />
             )}
           </div>

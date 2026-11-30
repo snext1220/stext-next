@@ -4,7 +4,8 @@
 //   site/playground/       Playground（シナリオの編集環境。シナリオと素材はプレイヤーのものを使う）
 //   site/prototype/        デザインプロトタイプ（これまでと同じ URL）
 //   site/schema/           シナリオの JSON Schema（各シナリオの $schema が指す URL）
-//   site/manual/           プレイヤー・Playground のマニュアル
+//   site/manual/           プレイヤー・Playground・AI制作のマニュアル
+//   site/download/         シナリオ制作用 AI プロジェクト
 import {
   cpSync,
   existsSync,
@@ -16,6 +17,7 @@ import {
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
+import { buildScenarioAuthoringKit } from './build-scenario-authoring-kit.mjs';
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const site = root('site');
@@ -24,6 +26,7 @@ const playground = root('apps/playground/dist');
 const manuals = [
   { slug: 'player', title: 'ソーサリアン NText の遊び方', source: 'docs/manual-player.md' },
   { slug: 'playground', title: 'Playground入門', source: 'docs/manual-playground.md' },
+  { slug: 'ai-authoring', title: 'AIとシナリオを作ろう', source: 'docs/manual-ai-authoring.md' },
   {
     slug: 'playground-check-play',
     title: 'Playground：検査と試遊',
@@ -65,6 +68,7 @@ cpSync(player, site, { recursive: true });
 cpSync(playground, `${site}/playground`, { recursive: true });
 cpSync(root('prototype'), `${site}/prototype`, { recursive: true });
 cpSync(root('schema'), `${site}/schema`, { recursive: true });
+buildScenarioAuthoringKit(`${site}/download/scenario-authoring-kit.zip`);
 
 const manualSite = `${site}/manual`;
 mkdirSync(manualSite, { recursive: true });
@@ -130,6 +134,7 @@ writeFileSync(
       <ul>
         <li><a href="./player.html">プレイヤーの遊び方</a></li>
         <li><a href="./playground.html">Playground入門</a></li>
+        <li><a href="./ai-authoring.html">AIとシナリオを作ろう</a></li>
       </ul>
     </main>
   </body>

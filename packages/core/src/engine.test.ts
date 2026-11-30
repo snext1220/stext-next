@@ -462,6 +462,11 @@ describe('useItem', () => {
     { id: 'i05', name: '鍵', target: 'param', effect: 'p01:1' },
     { id: 'i06', name: '石ころ', target: 'none' },
     { id: 'i07', name: '手紙' },
+    { id: 'i08', name: '回復薬', target: 'both', effect: '5' },
+    { id: 'i09', name: 'ランダム回復薬', target: 'both', effect: '1..5' },
+    { id: 'i10', name: '全快薬', target: 'both', effect: 'full' },
+    { id: 'i11', name: '半分薬', target: 'both', effect: 'half' },
+    { id: 'i12', name: '大回復薬', target: 'both', effect: '100' },
   ];
   function setup(effects: Scenario['scenes'][number]['effects']) {
     const sc = scenario([{ id: '0', text: '', choices: [], effects }]);
@@ -497,6 +502,63 @@ describe('useItem', () => {
     expect(once).toMatchObject({ items: ['i01'], params: { pi01: 1 } });
     const twice = e.useItem(once, global, 'i01').state;
     expect(twice.items).toEqual([]);
+  });
+
+  it('applies a shared HP and MP effect and consumes the item once', () => {
+    const { e, state, global } = setup({ items: ['i08:2'] });
+    const current = {
+      ...state,
+      chara: { ...state.chara, hp: 10, mp: 5 },
+    };
+
+    const result = e.useItem(current, global, 'i08');
+
+    expect(result.state.chara).toMatchObject({ hp: 15, mp: 10 });
+    expect(result.state).toMatchObject({ items: ['i08'], params: { pi08: 1 } });
+  });
+
+  it('resolves a shared HP and MP range only once', () => {
+    let values: number[] = [];
+    let calls = 0;
+    const e = createEngine(
+      scenario([{ id: '0', text: '', choices: [], effects: { items: ['i09'] } }], { items }),
+      {
+        random: () => {
+          calls++;
+          return values.shift() ?? 0;
+        },
+      },
+    );
+    const { state, global } = e.start(emptyGlobalState());
+    const current = {
+      ...state,
+      chara: { ...state.chara, hp: 10, mp: 5 },
+    };
+    values = [0.1, 0.7];
+    calls = 0;
+
+    const result = e.useItem(current, global, 'i09');
+
+    expect(result.state.chara).toMatchObject({ hp: 11, mp: 6 });
+    expect(calls).toBe(1);
+    expect(values).toEqual([0.7]);
+  });
+
+  it('uses each resource maximum for full, half, and clamped effects', () => {
+    const { e, state, global } = setup({ items: ['i10', 'i11', 'i12'] });
+    const current = {
+      ...state,
+      chara: { ...state.chara, hp: 0, hp_m: 41, mp: 0, mp_m: 22 },
+    };
+
+    const full = e.useItem(current, global, 'i10').state;
+    expect(full.chara).toMatchObject({ hp: 41, mp: 22 });
+
+    const half = e.useItem(full, global, 'i11').state;
+    expect(half.chara).toMatchObject({ hp: 20, mp: 11 });
+
+    const capped = e.useItem(half, global, 'i12').state;
+    expect(capped.chara).toMatchObject({ hp: 41, mp: 22 });
   });
 
   it('does nothing for items without a target or not owned', () => {

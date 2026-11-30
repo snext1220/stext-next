@@ -20,6 +20,16 @@ const scenario: Scenario = {
 };
 
 describe('Definitions settings', () => {
+  it('offers the both HP and MP item target', () => {
+    const itemScenario = { ...scenario, items: [{ id: 'i01', name: '薬' }] };
+    render(<Definitions scenario={itemScenario} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: /アイテム/ }));
+
+    expect(document.querySelector('datalist option[value="both"]')?.getAttribute('label')).toBe(
+      'HP・MP',
+    );
+  });
+
   it('updates the group BGM mode when group music is added or cleared', () => {
     const onChange = vi.fn();
     const { rerender } = render(<Definitions scenario={scenario} onChange={onChange} />);

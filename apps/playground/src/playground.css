@@ -555,12 +555,11 @@ body {
 .pg-play-page::after {
   display: none;
 }
-.pg-preview-scene,
 .pg-action-layout {
   display: grid;
   gap: 10px;
 }
-.pg-play-with-actions {
+.pg-play-with-panel {
   container-type: inline-size;
 }
 .pg-action-panel {
@@ -570,7 +569,10 @@ body {
   grid-template-rows: auto minmax(0, 1fr);
 }
 .pg-action-tabs {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pg-action-tabs[data-actions='true'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .pg-action-status {
   overflow: auto;
@@ -661,12 +663,20 @@ body {
 .pg-play-setup .pg-check input {
   flex: none;
 }
+.pg-play-setup .pg-play-setup-wide {
+  grid-column: 1 / -1;
+}
 .pg-play-setup-field {
   display: grid;
   gap: 3px;
   min-width: 0;
   color: var(--on-desk-soft);
   font-size: var(--step--1);
+}
+.pg-play-setup-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 .pg-play-setup-field input {
   box-sizing: border-box;
@@ -678,11 +688,6 @@ body {
   background: var(--desk);
   color: var(--on-desk);
   font: inherit;
-}
-.pg-play-status summary {
-  cursor: pointer;
-  font-size: var(--step--1);
-  color: var(--on-desk-soft);
 }
 .pg-log {
   margin: 0;

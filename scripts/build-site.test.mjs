@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { unzipSync } from 'fflate';
 import { test } from 'vitest';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -26,10 +27,19 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       path.join(root, 'scripts', 'build-site.mjs'),
       path.join(fixture, 'scripts', 'build-site.mjs'),
     );
+    cpSync(
+      path.join(root, 'scripts', 'build-scenario-authoring-kit.mjs'),
+      path.join(fixture, 'scripts', 'build-scenario-authoring-kit.mjs'),
+    );
+    cpSync(
+      path.join(root, 'scenario-authoring-kit'),
+      path.join(fixture, 'scenario-authoring-kit'),
+      { recursive: true },
+    );
     const docs = path.join(fixture, 'docs');
     mkdirSync(docs);
     for (const file of readdirSync(path.join(root, 'docs'))) {
-      if (file === 'manual.css' || /^manual-(player|playground.*)\.md$/.test(file)) {
+      if (file === 'manual.css' || /^manual-(player|playground.*|ai-authoring)\.md$/.test(file)) {
         cpSync(path.join(root, 'docs', file), path.join(docs, file));
       }
     }
@@ -50,7 +60,26 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
     mkdirSync(path.join(fixture, 'schema'));
 
     execFileSync(process.execPath, [path.join(fixture, 'scripts', 'build-site.mjs')]);
+    const kit = unzipSync(
+      readFileSync(path.join(fixture, 'site', 'download', 'scenario-authoring-kit.zip')),
+    );
+    assert.ok(kit['scenario-authoring-kit/README.md']);
     const manualDir = path.join(fixture, 'site', 'manual');
+    const index = readFileSync(path.join(manualDir, 'index.html'), 'utf8');
+    for (const slug of ['player', 'playground', 'ai-authoring']) {
+      assert.match(index, new RegExp(`href="\\./${slug}\\.html"`));
+    }
+    const aiManual = readFileSync(path.join(manualDir, 'ai-authoring.html'), 'utf8');
+    assert.match(aiManual, /href="playground\.html"/);
+    assert.match(aiManual, /href="playground-assets\.html"/);
+    assert.match(aiManual, /href="playground-check-play\.html"/);
+    assert.match(aiManual, /href="playground-save-export\.html"/);
+    assert.match(aiManual, /href="playground-submission\.html"/);
+    assert.match(
+      aiManual,
+      /href="https:\/\/snext1220\.github\.io\/stext-next\/download\/scenario-authoring-kit\.zip"/,
+    );
+    assert.doesNotMatch(aiManual, /href="manual-playground[^"]*\.md/);
     const slugs = [
       'playground',
       'playground-check-play',
@@ -60,6 +89,7 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       'playground-submission',
     ];
     const entry = readFileSync(path.join(manualDir, 'playground.html'), 'utf8');
+    assert.match(entry, /href="ai-authoring\.html"/);
     for (const slug of slugs.slice(1)) {
       assert.match(entry, new RegExp(`href="${slug}\\.html"`));
     }

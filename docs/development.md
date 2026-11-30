@@ -52,6 +52,8 @@ Playgroundでは受付・メール送信の完了を判定しません。実際�
 
 ## よく使うコマンド
 
+シナリオ制作者向け AI プロジェクトの原本は `scenario-authoring-kit/template/` にあります。`node scripts/build-site.mjs` は許可リストにあるファイルだけで `site/download/scenario-authoring-kit.zip` を作ります。必要なファイルがない場合はビルドを失敗させ、参考作品や素材は同梱しません。テンプレートの追加・削除時は `scripts/build-scenario-authoring-kit.mjs` のリストとテストを更新してください。配布先では新しいフォルダーへ展開して使います。
+
 | コマンド               | 内容                                                                 |
 | ---------------------- | -------------------------------------------------------------------- |
 | `npm test`             | すべてのテストを実行（Vitest）                                       |
@@ -249,6 +251,7 @@ Playground のヘルプ（各欄の「?」や項目名のダブルクリック�
 | `/stext-next/manual/` | マニュアル一覧 |
 | `/stext-next/manual/player.html` | プレイヤーのマニュアル（`docs/manual-player.md` から生成） |
 | `/stext-next/manual/playground.html` | Playgroundの入門・マニュアル案内（`docs/manual-playground.md` から生成） |
+| `/stext-next/manual/ai-authoring.html` | AIとシナリオを作るマニュアル（`docs/manual-ai-authoring.md` から生成） |
 | `/stext-next/manual/playground-*.html` | Playgroundの目的別マニュアル（`docs/manual-playground-*.md` から生成） |
 | `/stext-next/prototype/design/index.html` | デザインプロトタイプ（これまでと同じ URL） |
 | `/stext-next/schema/scenario.v2.json` | シナリオの JSON Schema（各シナリオの `$schema` が指す URL） |

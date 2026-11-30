@@ -19,6 +19,15 @@ const scenario: Scenario = {
   scenes: [{ id: '0', text: '${result?past}:${result_rate?past}', choices: [] }],
 };
 
+const pastScenario: Scenario = {
+  ...scenario,
+  meta: { id: 'past', title: '過去の作品' },
+  results: [
+    { id: 'r01', name: '最初の実績' },
+    { id: 'r02', name: '二つ目の実績' },
+  ],
+};
+
 const stateScenario: Scenario = {
   format: 'stext/2',
   meta: { id: 'state-preview', title: 'State preview' },
@@ -58,6 +67,10 @@ function playProps(scenario: Scenario) {
     resourceUrls: {},
     scenarioResultTotals: new Map<string, number>(),
     scenarioIndexError: null,
+    publishedScenarios: [],
+    scenarioIndexReady: true,
+    otherScenarioResults: {},
+    onOtherScenarioResultsChange: vi.fn(),
     initialRun: null,
     onRunChange: vi.fn(),
     audioEnabled: true,
@@ -108,6 +121,19 @@ const combatScenario: Scenario = {
     },
   ],
   scenes: [{ id: '0', text: '戦闘', enemies: ['m01'], choices: [] }],
+};
+
+const itemMagicScenario: Scenario = {
+  ...combatScenario,
+  items: [{ id: 'i01', name: '薬草', text: '傷が癒えた。', target: 'hp', effect: '10' }],
+  scenes: [
+    {
+      id: '0',
+      text: '休息',
+      choices: [],
+      effects: { items: ['i01'], hp: -30 },
+    },
+  ],
 };
 
 function RetainedPreview({
@@ -162,6 +188,39 @@ afterEach(() => {
 });
 
 describe('TestPlay', () => {
+  it('applies a saved global start bonus to the preview without changing the saved global state', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const savedGlobal = JSON.stringify({
+      items: ['gi01'],
+      results: {},
+      bgm: true,
+      panel: true,
+    });
+    localStorage.setItem(GLOBAL_SAVE_KEY, savedGlobal);
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    render(<TestPlay {...playProps(scenario)} onRunChange={onRunChange} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+
+    expect(onRunChange.mock.lastCall?.[0].state.stars[0]).toBe(5);
+    expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBe(savedGlobal);
+  });
+
+  it('discards canceled status edits without changing the preview state', () => {
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    render(<TestPlay {...playProps(scenario)} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    onRunChange.mockClear();
+
+    const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
+    fireEvent.click(panel.getByRole('button', { name: 'ステータスを編集' }));
+    fireEvent.change(panel.getByLabelText('HP'), { target: { value: '1' } });
+    fireEvent.click(panel.getByRole('button', { name: 'やめる' }));
+
+    expect(onRunChange).not.toHaveBeenCalled();
+    expect(panel.getByRole('button', { name: 'ステータスを編集' })).toBeTruthy();
+  });
+
   it('moves visible inputs into the action tab and keeps their separate values while switching tabs', () => {
     const playable: Scenario = {
       ...stateScenario,
@@ -210,6 +269,8 @@ describe('TestPlay', () => {
     const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
     expect(panel.getByRole('button', { name: 'ダイスを振る' })).toBeTruthy();
     expect(panel.queryByRole('button', { name: /次へ/ })).toBeNull();
+    expect(panel.getByRole('tab', { name: '魔法' })).toBeTruthy();
+    expect(panel.getByRole('tab', { name: '持ち物' })).toBeTruthy();
 
     const callsBeforeReroll = onRunChange.mock.calls.length;
     const stateBeforeReroll = onRunChange.mock.lastCall?.[0].state;
@@ -223,6 +284,11 @@ describe('TestPlay', () => {
     fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
     expect(screen.queryByRole('button', { name: 'ダイスを振る' })).toBeNull();
     expect(screen.queryByRole('tab', { name: '操作' })).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: '試遊の状態と操作' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent?.trim()),
+    ).toEqual(['状態', '魔法', '持ち物']);
   });
 
   it('supports combat actions without saving preview results', () => {
@@ -237,7 +303,12 @@ describe('TestPlay', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
     const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
-    expect(panel.getByRole('tab', { name: '状態' })).toBeTruthy();
+    expect(panel.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      '状態',
+      '操作',
+      '魔法',
+      '持ち物',
+    ]);
     const enemyElement = panel.getByRole('region', { name: '敵：魔物' });
     const enemy = within(enemyElement);
     const status = panel.getByRole('group', { name: '簡易ステータス' });
@@ -259,6 +330,66 @@ describe('TestPlay', () => {
     expect(screen.getByText('薬草を手に入れた。')).toBeTruthy();
     expect(localStorage.getItem('combat-preview')).toBeNull();
     expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBeNull();
+  });
+
+  it('uses magic and items in noncombat scenes through the preview engine only', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    render(<TestPlay {...playProps(itemMagicScenario)} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+
+    const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
+    expect(panel.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
+      '状態',
+      '魔法',
+      '持ち物',
+    ]);
+    fireEvent.click(panel.getByRole('tab', { name: '状態' }));
+    expect(panel.queryByText(/アイテム：|フラグ：|星：/)).toBeNull();
+    fireEvent.click(panel.getByRole('button', { name: 'ステータスを編集' }));
+    fireEvent.change(panel.getByLabelText('木星'), { target: { value: '3' } });
+    fireEvent.change(panel.getByLabelText('土星'), { target: { value: '3' } });
+    fireEvent.click(panel.getByRole('button', { name: '確定' }));
+    const beforeMagic = onRunChange.mock.lastCall?.[0];
+    if (!beforeMagic) throw new Error('試遊の開始状態がありません');
+
+    fireEvent.click(panel.getByRole('tab', { name: '魔法' }));
+    const heal = panel.getByText('HEAL').closest('li');
+    if (!heal) throw new Error('HEAL の項目がありません');
+    fireEvent.click(within(heal).getByRole('button', { name: '唱える' }));
+
+    const afterMagic = onRunChange.mock.lastCall?.[0];
+    if (!afterMagic) throw new Error('魔法の結果がありません');
+    expect(afterMagic.state.chara.hp).toBe(beforeMagic.state.chara.hp + 15);
+    expect(afterMagic.state.stars[3]).toBe(beforeMagic.state.stars[3]! - 1);
+    expect(afterMagic.state.stars[5]).toBe(beforeMagic.state.stars[5]! - 1);
+    expect(afterMagic.state.ellapsed_scene).toBe(beforeMagic.state.ellapsed_scene);
+    expect(afterMagic.log[0]).toBe('HEAL を唱えた。');
+
+    fireEvent.click(panel.getByRole('tab', { name: '持ち物' }));
+    fireEvent.click(panel.getByRole('button', { name: '薬草を使う' }));
+
+    const afterItem = onRunChange.mock.lastCall?.[0];
+    if (!afterItem) throw new Error('アイテム使用の結果がありません');
+    expect(afterItem.state.chara.hp).toBe(afterMagic.state.chara.hp + 10);
+    expect(afterItem.state.items).not.toContain('i01');
+    expect(afterItem.state.ellapsed_scene).toBe(beforeMagic.state.ellapsed_scene);
+    expect(afterItem.log.slice(0, 2)).toEqual(['薬草を使った。', '傷が癒えた。']);
+    expect(localStorage.getItem('combat-preview')).toBeNull();
+    expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBeNull();
+  });
+
+  it('does not offer casting when the preview state lacks the required stars', () => {
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    render(<TestPlay {...playProps(itemMagicScenario)} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
+    fireEvent.click(panel.getByRole('tab', { name: '魔法' }));
+
+    const heal = panel.getByText('HEAL').closest('li');
+    if (!heal) throw new Error('HEAL の項目がありません');
+    expect(within(heal).queryByRole('button', { name: '唱える' })).toBeNull();
+    expect(onRunChange.mock.lastCall?.[0].log).not.toContain('HEAL を唱えた。');
   });
 
   it('resets battle-only state when the preview tab is reopened', () => {
@@ -344,7 +475,11 @@ describe('TestPlay', () => {
     fireEvent.click(screen.getByRole('button', { name: /同じ場面へ/ }));
     expect(play).toHaveBeenCalledTimes(2);
     expect(audio.currentTime).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: /戻る/ }));
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: '選択肢' })).getByRole('button', {
+        name: /戻る/,
+      }),
+    );
     expect(play).toHaveBeenCalledTimes(2);
     rerender(
       <TestPlay {...playProps(soundScenario)} resourceUrls={{ 'bgm/se/bell.mp3': 'blob:bell' }} />,
@@ -636,7 +771,6 @@ describe('TestPlay', () => {
     expect(screen.getByLabelText<HTMLInputElement>('試遊アイテム 鍵').checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('試遊フラグ f01').checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('試遊パラメーター p01').value).toBe('1');
-    expect(screen.getByLabelText<HTMLInputElement>('試遊の星 月').value).toBe('2');
     expect(screen.getByLabelText<HTMLInputElement>('試遊の開始BGM').value).toBe('forest');
     fireEvent.click(screen.getByRole('button', { name: '状態をクリア' }));
     expect(screen.getByLabelText<HTMLInputElement>('試遊の開始BGM').value).toBe('');
@@ -697,7 +831,6 @@ describe('TestPlay', () => {
     expect(onRunChange.mock.lastCall![0].state.isEnded).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('試遊アイテム 鍵').checked).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>('試遊パラメーター p01').value).toBe('4');
-    expect(screen.getByLabelText<HTMLInputElement>('試遊の星 月').value).toBe('1');
     expect(screen.getByLabelText<HTMLSelectElement>('試遊の開始BGM').value).toBe('bad');
     fireEvent.click(screen.getByRole('button', { name: '試遊タブ切り替え' }));
     fireEvent.click(screen.getByRole('button', { name: '試遊タブ切り替え' }));
@@ -710,7 +843,6 @@ describe('TestPlay', () => {
     });
     expect(screen.getByLabelText<HTMLInputElement>('試遊アイテム 鍵').checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('試遊パラメーター p01').value).toBe('1');
-    expect(screen.getByLabelText<HTMLInputElement>('試遊の星 月').value).toBe('2');
     expect(screen.getByLabelText<HTMLSelectElement>('試遊の開始BGM').value).toBe('forest');
     expect(container.querySelector('audio')?.getAttribute('src')).toContain('/bgm/forest.mp3');
     expect(screen.queryByRole('button', { name: '直前のシーンからやり直す' })).toBeNull();
@@ -878,7 +1010,116 @@ describe('TestPlay', () => {
     expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBe(saved);
   });
 
-  it('uses the selected items, flags, parameters, and stars when starting a preview', () => {
+  it('adds selected external achievements only to the preview global state', async () => {
+    const savedGlobal = { ...emptyGlobalState(), results: { past: ['r01'] } };
+    const saved = JSON.stringify(savedGlobal);
+    localStorage.setItem(GLOBAL_SAVE_KEY, saved);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(pastScenario), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    render(
+      <TestPlay
+        {...playProps(scenario)}
+        scenarioResultTotals={new Map([['past', 4]])}
+        publishedScenarios={[{ id: 'past', title: '過去の作品' }]}
+        otherScenarioResults={{ past: ['r02'] }}
+      />,
+    );
+    await screen.findByText('過去の作品: 二つ目の実績');
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+
+    await waitFor(() => expect(screen.getByText('2:50')).toBeTruthy());
+    expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBe(saved);
+  });
+
+  it('loads achievement candidates and allows selecting and clearing them', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(pastScenario), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    function StatefulTestPlay() {
+      const [selected, setSelected] = useState<Record<string, string[]>>({});
+      const [callbacks] = useState(() => playProps(scenario));
+      return (
+        <TestPlay
+          {...callbacks}
+          publishedScenarios={[{ id: 'past', title: '過去の作品' }]}
+          otherScenarioResults={selected}
+          onOtherScenarioResultsChange={setSelected}
+        />
+      );
+    }
+
+    render(<StatefulTestPlay />);
+    const otherAchievements = screen.getByRole('group', { name: '他シナリオの実績' });
+    expect(otherAchievements.parentElement?.lastElementChild).toBe(otherAchievements);
+    fireEvent.click(await screen.findByLabelText('他シナリオ実績 最初の実績（r01）'));
+    expect(screen.getByText('選択中の実績 1 件')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '他シナリオ実績を全件クリア' }));
+    expect(screen.queryByText('選択中の実績 1 件')).toBeNull();
+  });
+
+  it('keeps removed achievement definitions visible as unavailable until cleared', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(pastScenario), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    function StatefulTestPlay() {
+      const [selected, setSelected] = useState<Record<string, string[]>>({
+        past: ['removed'],
+      });
+      const [callbacks] = useState(() => playProps(scenario));
+      return (
+        <TestPlay
+          {...callbacks}
+          publishedScenarios={[{ id: 'past', title: '過去の作品' }]}
+          otherScenarioResults={selected}
+          onOtherScenarioResultsChange={setSelected}
+        />
+      );
+    }
+
+    render(<StatefulTestPlay />);
+    expect(await screen.findByText('過去の作品: removed', { exact: false })).toBeTruthy();
+    expect(screen.getByText('（利用できません）')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '過去の作品の実績 removed を解除' }));
+
+    expect(screen.queryByText('選択中の実績 1 件')).toBeNull();
+  });
+
+  it('shows candidate loading failures and blocks applying unverified achievements', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }));
+
+    render(
+      <TestPlay
+        {...playProps(scenario)}
+        publishedScenarios={[{ id: 'past', title: '過去の作品' }]}
+        otherScenarioResults={{ past: ['r01'] }}
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('HTTP 404')),
+      ).toBe(true),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+
+    expect(
+      screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('HTTP 404')),
+    ).toBe(true);
+    expect(screen.queryByText('1:25')).toBeNull();
+  });
+
+  it('edits the preview status without adding status fields to the start settings', () => {
     function StatefulTestPlay() {
       const [startOverrides, setStartOverrides] = useState(() =>
         emptyPreviewStartOverrides(stateScenario),
@@ -899,10 +1140,17 @@ describe('TestPlay', () => {
     fireEvent.change(screen.getByLabelText('試遊パラメーター p01'), {
       target: { value: '7' },
     });
-    fireEvent.change(screen.getByLabelText('試遊の星 月'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
 
+    expect(screen.queryByRole('button', { name: /条件を満たした分岐/ })).toBeNull();
+    const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
+    fireEvent.click(panel.getByRole('button', { name: 'ステータスを編集' }));
+    fireEvent.change(panel.getByLabelText('月'), { target: { value: '1' } });
+    fireEvent.click(panel.getByRole('button', { name: '確定' }));
+
     expect(screen.getByRole('button', { name: /条件を満たした分岐/ })).toBeTruthy();
+    fireEvent.click(screen.getByText('試遊の開始状態を指定'));
+    expect(screen.queryByLabelText('試遊の星 月')).toBeNull();
   });
 
   it('keeps start overrides across preview unmounts and clears them on request', () => {

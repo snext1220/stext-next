@@ -1,6 +1,7 @@
 export interface PlaygroundSettings {
   autoInspection: boolean;
   sideWidth?: number;
+  otherScenarioResults?: Record<string, string[]>;
 }
 
 export interface LoadedPlaygroundSettings {
@@ -15,6 +16,18 @@ const DEFAULT_SETTINGS: PlaygroundSettings = { autoInspection: true };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringArrayRecord(value: unknown): value is Record<string, string[]> {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([key, values]) =>
+        key.length > 0 &&
+        Array.isArray(values) &&
+        values.every((item) => typeof item === 'string' && item.length > 0),
+    )
+  );
 }
 
 function validSideWidth(value: unknown): value is number {
@@ -44,6 +57,13 @@ export function loadPlaygroundSettings(): LoadedPlaygroundSettings {
             settings.sideWidth = parsed.sideWidth;
           } else if (parsed.sideWidth !== undefined) {
             storageError = true;
+          }
+          if (parsed.otherScenarioResults !== undefined) {
+            if (isStringArrayRecord(parsed.otherScenarioResults)) {
+              settings.otherScenarioResults = parsed.otherScenarioResults;
+            } else {
+              storageError = true;
+            }
           }
         } else {
           storageError = true;

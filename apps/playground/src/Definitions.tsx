@@ -74,6 +74,7 @@ export const TABLES: Record<
         options: [
           ['hp', 'HP'],
           ['mp', 'MP'],
+          ['both', 'HP・MP'],
           ['state', '状態異常'],
           ...STATS,
           ...FREES,

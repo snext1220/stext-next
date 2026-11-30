@@ -18,8 +18,13 @@ it('uses automatic inspection by default and persists settings together', () => 
 
   expect(savePlaygroundSettings({ autoInspection: false })).toBe(true);
   expect(savePlaygroundSettings({ sideWidth: 480 })).toBe(true);
+  expect(savePlaygroundSettings({ otherScenarioResults: { past: ['r01', 'r02'] } })).toBe(true);
   expect(loadPlaygroundSettings()).toEqual({
-    settings: { autoInspection: false, sideWidth: 480 },
+    settings: {
+      autoInspection: false,
+      sideWidth: 480,
+      otherScenarioResults: { past: ['r01', 'r02'] },
+    },
     storageError: false,
   });
 });
@@ -41,6 +46,22 @@ it('migrates the existing side panel width into the shared settings entry', () =
 
 it('falls back to defaults for malformed settings and reports the storage problem', () => {
   localStorage.setItem('stext-next:playground:settings', '{');
+
+  expect(loadPlaygroundSettings()).toEqual({
+    settings: { autoInspection: true },
+    storageError: true,
+  });
+});
+
+it('rejects malformed shared achievement selections instead of silently accepting them', () => {
+  localStorage.setItem(
+    'stext-next:playground:settings',
+    JSON.stringify({
+      version: 1,
+      autoInspection: true,
+      otherScenarioResults: { past: ['r01', 2] },
+    }),
+  );
 
   expect(loadPlaygroundSettings()).toEqual({
     settings: { autoInspection: true },

@@ -109,6 +109,39 @@ describe('Playground scenario checks', () => {
     );
   });
 
+  it('validates shared HP and MP item effects for both resources', () => {
+    const valid = findProblems(
+      scenario({
+        items: [{ id: 'i01', name: '回復薬', target: 'both', effect: '1..5' }],
+      }),
+    );
+    expect(
+      valid.filter((problem) => problem.path === 'items[0].effect' && problem.severity === 'error'),
+    ).toEqual([]);
+
+    const invalid = findProblems(
+      scenario({
+        items: [
+          { id: 'i01', name: '回復薬', target: 'both', effect: '5..1' },
+          { id: 'i02', name: '強い回復薬', target: 'both', effect: '400' },
+        ],
+      }),
+    );
+    expect(invalid).toContainEqual(
+      expect.objectContaining({ severity: 'error', path: 'items[0].effect' }),
+    );
+    expect(
+      invalid
+        .filter((problem) => problem.path === 'items[1].effect')
+        .map((problem) => problem.message),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('HPの効果'),
+        expect.stringContaining('MPの効果'),
+      ]),
+    );
+  });
+
   it('rejects malformed standard enemy formulas', () => {
     const problems = findProblems(
       scenario({

@@ -94,6 +94,8 @@ node packages/cli/dist/bin.js play scenarios/scepter/scenario.json
 
 **公開版：https://snext1220.github.io/stext-next/playground/**
 
+AI と協働して制作する場合は、[シナリオ制作用 AI プロジェクトをダウンロード](https://snext1220.github.io/stext-next/download/scenario-authoring-kit.zip)できます。展開して別フォルダーで利用し、[AI制作マニュアル](docs/manual-ai-authoring.md)または付属の README に従ってください。既存の参考作品・素材は同梱しません。
+
 ブラウザで動くシナリオの編集環境（`apps/playground`）です。旧 Playground の代わりに、新しい形式（stext/2 の JSON）のシナリオを作れます。
 
 ```bash
@@ -117,6 +119,7 @@ npm run dev:playground
 | --- | --- |
 | [docs/manual-player.md](docs/manual-player.md) | プレイヤー向けマニュアル |
 | [docs/manual-playground.md](docs/manual-playground.md) | Playgroundマニュアル |
+| [docs/manual-ai-authoring.md](docs/manual-ai-authoring.md) | AIとシナリオを作るためのマニュアル |
 | [docs/spec/README.md](docs/spec/README.md) | 個別仕様・改善調査・仕様ギャップ |
 | [docs/code-reading-guide.md](docs/code-reading-guide.md) | コードの読み解き方（全体像・読む順番・処理の流れ） |
 | [docs/migration-plan.md](docs/migration-plan.md) | 移行計画と各フェーズの結果 |

@@ -180,6 +180,11 @@ export function updateHpMp(
   }
 }
 
+export function updateHpMpBoth(ctx: EffectContext, value: string) {
+  const effect = value === '' || value === 'full' || value === 'half' ? value : amount(ctx, value);
+  updateHpMp(ctx, effect, effect);
+}
+
 export function updateStats(ctx: EffectContext, e: Pick<Effects, 'str' | 'int' | 'dex' | 'krm'>) {
   const c = ctx.state.chara;
   for (const k of ['str', 'int', 'dex', 'krm'] as const) {

@@ -6,24 +6,26 @@ import {
   type GameEvent,
   type GameState,
   type GlobalState,
+  type MagicName,
 } from '@stext/core';
-import type { DraftScenario, Scenario } from '@stext/schema';
+import { validateScenario, type DraftScenario, type Scenario } from '@stext/schema';
 import {
   BattlePanel,
   ChoiceList,
   HeroPanel,
+  ItemsPanel,
+  MagicPanel,
   SceneActionInputs,
   SceneText,
+  StatusEditor,
   createCookieRandomCache,
   useSceneInputFocus,
   useSceneInputs,
   type BattleFeedback,
 } from '@stext/ui';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { bgmUrl, charaImageUrl, imageUrl, seUrl } from './config.js';
+import { bgmUrl, charaImageUrl, imageUrl, SCENARIO_BASE, seUrl } from './config.js';
 import { localAudioPath } from './resources.js';
-
-const STAR_NAMES = ['月', '火星', '水星', '木星', '金星', '土星', '太陽'];
 
 function usePreviewAudio(
   ref: React.RefObject<HTMLAudioElement | null>,
@@ -90,7 +92,6 @@ export interface PreviewStartOverrides {
   items: string[];
   flags: string[];
   params: Record<string, string>;
-  stars: string[];
   bgm: string;
 }
 
@@ -100,9 +101,16 @@ interface PreviewSnapshot {
   log: string[];
 }
 
+type ResultCatalog =
+  | { status: 'loading' }
+  | { status: 'loaded'; results: Scenario['results'] }
+  | { status: 'error'; message: string };
+
 export interface PreviewRun extends PreviewSnapshot {
   previous?: PreviewSnapshot;
 }
+
+type ActionPanelTab = 'action' | 'status' | 'magic' | 'items';
 
 export function emptyPreviewStartOverrides(scenario: DraftScenario): PreviewStartOverrides {
   return {
@@ -114,7 +122,6 @@ export function emptyPreviewStartOverrides(scenario: DraftScenario): PreviewStar
         param.initial === undefined ? '' : String(param.initial),
       ]),
     ),
-    stars: Array(7).fill(''),
     bgm: '',
   };
 }
@@ -132,6 +139,10 @@ export function TestPlay({
   resourceUrls,
   scenarioResultTotals,
   scenarioIndexError,
+  publishedScenarios,
+  scenarioIndexReady,
+  otherScenarioResults,
+  onOtherScenarioResultsChange,
   initialRun,
   onRunChange,
   audioEnabled,
@@ -146,6 +157,10 @@ export function TestPlay({
   resourceUrls: Readonly<Record<string, string>>;
   scenarioResultTotals: ReadonlyMap<string, number> | null;
   scenarioIndexError: string | null;
+  publishedScenarios: readonly { id: string; title: string }[];
+  scenarioIndexReady: boolean;
+  otherScenarioResults: Record<string, string[]>;
+  onOtherScenarioResultsChange: (results: Record<string, string[]>) => void;
   initialRun: PreviewRun | null;
   onRunChange: (run: PreviewRun) => void;
   audioEnabled: boolean;
@@ -170,6 +185,93 @@ export function TestPlay({
   const groupMode = engine.bgmMode === 'group';
   const [run, setLocalRun] = useState<PreviewRun | null>(initialRun);
   const [error, setError] = useState<string | null>(null);
+  const [editingStatus, setEditingStatus] = useState(false);
+  const [editingResultScenarioId, setEditingResultScenarioId] = useState(
+    () => Object.keys(otherScenarioResults)[0] ?? '',
+  );
+  const [resultCatalogs, setResultCatalogs] = useState<Record<string, ResultCatalog>>({});
+  const [resultCatalogRetry, setResultCatalogRetry] = useState(0);
+  const requestedResultCatalogs = useRef(new Set<string>());
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const activeResultScenarioId = editingResultScenarioId || publishedScenarios[0]?.id || '';
+  const resultCatalogFor = (scenarioId: string): ResultCatalog | undefined => {
+    const catalog = resultCatalogs[scenarioId];
+    if (catalog) return catalog;
+    if (!scenarioIndexReady) return undefined;
+    if (scenarioIndexError) return { status: 'error', message: scenarioIndexError };
+    if (!publishedScenarios.some((entry) => entry.id === scenarioId)) {
+      return {
+        status: 'error',
+        message: `「${scenarioId}」は現在の書庫一覧にありません。選択を解除してください。`,
+      };
+    }
+    return undefined;
+  };
+  const resultScenarioIds = useMemo(
+    () => [
+      ...new Set([
+        ...Object.entries(otherScenarioResults)
+          .filter(([, resultIds]) => resultIds.length > 0)
+          .map(([scenarioId]) => scenarioId),
+        ...(activeResultScenarioId ? [activeResultScenarioId] : []),
+      ]),
+    ],
+    [otherScenarioResults, activeResultScenarioId],
+  );
+  useEffect(() => {
+    if (!scenarioIndexReady || scenarioIndexError) return;
+    for (const scenarioId of resultScenarioIds) {
+      if (requestedResultCatalogs.current.has(scenarioId)) continue;
+
+      const source = publishedScenarios.find((entry) => entry.id === scenarioId);
+      if (!source) continue;
+      requestedResultCatalogs.current.add(scenarioId);
+      void fetch(`${SCENARIO_BASE}${encodeURIComponent(scenarioId)}/scenario.json`)
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const data: unknown = await response.json();
+          const checked = validateScenario(data);
+          if (!checked.ok) {
+            throw new Error(
+              `シナリオデータの形式が不正です: ${checked.issues[0]?.message ?? '実績を確認できません'}`,
+            );
+          }
+          return checked.scenario.results;
+        })
+        .then((results) => {
+          if (mounted.current) {
+            setResultCatalogs((current) => ({
+              ...current,
+              [scenarioId]: { status: 'loaded', results },
+            }));
+          }
+        })
+        .catch((cause: unknown) => {
+          if (mounted.current) {
+            const detail = cause instanceof Error ? cause.message : String(cause);
+            setResultCatalogs((current) => ({
+              ...current,
+              [scenarioId]: {
+                status: 'error',
+                message: `「${source.title}」の実績候補を読み込めませんでした: ${detail}`,
+              },
+            }));
+          }
+        });
+    }
+  }, [
+    resultScenarioIds,
+    resultCatalogRetry,
+    scenarioIndexReady,
+    scenarioIndexError,
+    publishedScenarios,
+  ]);
   const bgmRef = useRef<HTMLAudioElement>(null);
   const seRef = useRef<HTMLAudioElement>(null);
   const battleSeRef = useRef<HTMLAudioElement>(null);
@@ -178,6 +280,7 @@ export function TestPlay({
   const [battleResetId, setBattleResetId] = useState(0);
   const setRun = (next: PreviewRun, replaySceneSound = false) => {
     if (next.state !== run?.state) {
+      setEditingStatus(false);
       seAudio.cancelRetry();
       battleSeAudio.cancelRetry();
     }
@@ -248,10 +351,70 @@ export function TestPlay({
     [scenario],
   );
 
+  const changeResultSelection = (scenarioId: string, resultId: string, selected: boolean) => {
+    const resultIds = new Set(otherScenarioResults[scenarioId] ?? []);
+    if (selected) resultIds.add(resultId);
+    else resultIds.delete(resultId);
+
+    const next = { ...otherScenarioResults };
+    if (resultIds.size > 0) next[scenarioId] = [...resultIds];
+    else delete next[scenarioId];
+    onOtherScenarioResultsChange(next);
+  };
+
+  const retryResultCatalog = (scenarioId: string) => {
+    requestedResultCatalogs.current.delete(scenarioId);
+    setResultCatalogs((current) => {
+      const next = { ...current };
+      delete next[scenarioId];
+      return next;
+    });
+    setResultCatalogRetry((version) => version + 1);
+  };
+
   const start = (from?: string) => {
     try {
+      const selectedResults = Object.entries(otherScenarioResults).filter(
+        ([, resultIds]) => resultIds.length > 0,
+      );
+      for (const [sourceId, resultIds] of selectedResults) {
+        const catalog = resultCatalogFor(sourceId);
+        const sourceName =
+          publishedScenarios.find((entry) => entry.id === sourceId)?.title ?? sourceId;
+        if (catalog?.status !== 'loaded') {
+          const detail =
+            catalog?.status === 'error'
+              ? catalog.message
+              : (scenarioIndexError ?? '候補の読み込みが終わるまでお待ちください。');
+          throw new Error(`他シナリオ「${sourceName}」の実績を確認できません。${detail}`);
+        }
+        const missing = resultIds.filter(
+          (resultId) => !catalog.results.some((result) => result.id === resultId),
+        );
+        if (missing.length > 0) {
+          throw new Error(
+            `他シナリオ「${sourceName}」の実績 ${missing.join('、')} は候補にありません。設定から解除してください。`,
+          );
+        }
+      }
+
       const rawGlobal = localStorage.getItem(GLOBAL_SAVE_KEY);
-      const global = rawGlobal ? readLegacyGlobal(rawGlobal) : emptyGlobalState();
+      const savedGlobal = rawGlobal ? readLegacyGlobal(rawGlobal) : emptyGlobalState();
+      const global: GlobalState = {
+        ...savedGlobal,
+        items: [...savedGlobal.items],
+        results: Object.fromEntries(
+          Object.entries(savedGlobal.results).map(([scenarioId, resultIds]) => [
+            scenarioId,
+            [...resultIds],
+          ]),
+        ),
+      };
+      for (const [sourceId, resultIds] of selectedResults) {
+        global.results[sourceId] = [
+          ...new Set([...(global.results[sourceId] ?? []), ...resultIds]),
+        ];
+      }
       const character = engine.newCharacter(global);
       if (!groupMode) character.bgm = startOverrides.bgm.trim();
       const itemIds = new Set(scenario.items.map((item) => item.id));
@@ -274,14 +437,6 @@ export function TestPlay({
           character.params[param.id] = value;
         }
       }
-      character.stars = character.stars.map((initial, index) => {
-        const value = startOverrides.stars[index]?.trim() ?? '';
-        if (!value) return initial;
-        const number = Number(value);
-        if (!Number.isFinite(number) || number < 0)
-          throw new Error(`${STAR_NAMES[index]}の星は0以上の数値で入力してください`);
-        return number;
-      });
       let step = engine.begin(character, global);
       let previous: PreviewSnapshot | undefined;
       if (from && from !== '0') {
@@ -327,7 +482,6 @@ export function TestPlay({
           String(run.state.params[param.id] ?? param.initial ?? ''),
         ]),
       ),
-      stars: run.state.stars.map(String),
       bgm: groupMode ? '' : (view?.bgm ?? run.state.bgm),
     });
   }, [run, view?.bgm, scenario.params, onStartOverridesChange, groupMode]);
@@ -443,22 +597,91 @@ export function TestPlay({
   const hasActions = Boolean(view && (view.enemies.length > 0 || view.dice));
   const inputs = useSceneInputs(view?.markdown, hasActions);
   const { prefix, focusInput } = useSceneInputFocus();
-  const [actionTab, setActionTab] = useState<{ key: string; tab: 'action' | 'status' }>();
+  const [actionTab, setActionTab] = useState<{ key: string; tab: ActionPanelTab }>();
   const actionOpen = actionTab?.key === sceneKey;
-  const showActions = !actionOpen || actionTab.tab === 'action';
-  const selectActionTab = (tab: 'action' | 'status') => setActionTab({ key: sceneKey, tab });
+  const requestedActionTab = actionOpen ? actionTab.tab : hasActions ? 'action' : 'status';
+  const activeActionTab =
+    !hasActions && requestedActionTab === 'action' ? 'status' : requestedActionTab;
+  const actionTabs: { tab: ActionPanelTab; label: string }[] = [{ tab: 'status', label: '状態' }];
+  if (hasActions) actionTabs.push({ tab: 'action', label: '操作' });
+  actionTabs.push({ tab: 'magic', label: '魔法' }, { tab: 'items', label: '持ち物' });
+  const selectActionTab = (tab: ActionPanelTab) => setActionTab({ key: sceneKey, tab });
   const changeParam = (id: string, value: string) => {
     if (run) setRun({ ...run, state: engine.setParam(run.state, id, value) });
   };
-  const previewStatus = run && (
-    <>
-      <HeroPanel scenario={scenario} state={run.state} portraitUrl={portraitUrl} />
-      <p className="pg-hint">
-        アイテム：{run.state.items.join(', ') || 'なし'} ／ フラグ：
-        {run.state.flags.join(', ') || 'なし'} ／ 星：{run.state.stars.join(' ')}
-      </p>
-    </>
+  const castMagic = (name: MagicName) => {
+    if (!run) return;
+    const result = engine.castMagic(run.state, run.global, name);
+    if (result.events.some((event) => event.type === 'notEnoughStars')) {
+      setRun({
+        ...run,
+        log: [...describe(result.events), ...run.log].slice(0, 30),
+      });
+      return;
+    }
+    setRun({
+      ...run,
+      state: result.state,
+      global: result.global,
+      log: [`${name} を唱えた。`, ...describe(result.events), ...run.log].slice(0, 30),
+    });
+  };
+  const useItem = (id: string) => {
+    if (!run) return;
+    const result = engine.useItem(run.state, run.global, id);
+    const item = scenario.items.find((candidate) => candidate.id === id);
+    if (result.events.some((event) => event.type === 'itemNotUsable')) {
+      setRun({
+        ...run,
+        log: [`${item?.name ?? id}は使えなかった。`, ...describe(result.events), ...run.log].slice(
+          0,
+          30,
+        ),
+      });
+      return;
+    }
+    setRun({
+      ...run,
+      state: result.state,
+      global: result.global,
+      log: [
+        `${item?.name ?? id}を使った。`,
+        ...(item?.text ? [item.text] : []),
+        ...describe(result.events),
+        ...run.log,
+      ].slice(0, 30),
+    });
+  };
+  const activeResultCatalog = resultCatalogFor(activeResultScenarioId);
+  const selectedResultCount = Object.values(otherScenarioResults).reduce(
+    (count, resultIds) => count + resultIds.length,
+    0,
   );
+  const previewStatus =
+    run &&
+    (editingStatus ? (
+      <StatusEditor
+        scenario={scenario}
+        state={run.state}
+        onSave={(state) => {
+          setEditingStatus(false);
+          setRun({ ...run, state });
+        }}
+        onCancel={() => setEditingStatus(false)}
+      />
+    ) : (
+      <>
+        <HeroPanel scenario={scenario} state={run.state} portraitUrl={portraitUrl} />
+        <button
+          type="button"
+          className="chip-btn"
+          style={{ marginTop: 10 }}
+          onClick={() => setEditingStatus(true)}
+        >
+          ステータスを編集
+        </button>
+      </>
+    ));
   const battlePanel =
     run && view ? (
       <BattlePanel
@@ -551,7 +774,7 @@ export function TestPlay({
   return (
     <div
       ref={playRef}
-      className={`pg-play${hasActions ? ' pg-play-with-actions' : ''}`}
+      className="pg-play pg-play-with-panel"
       onClick={() => {
         bgmAudio.retry();
         seAudio.retry();
@@ -703,28 +926,134 @@ export function TestPlay({
             ))}
           </fieldset>
         )}
-        <fieldset>
-          <legend>星</legend>
-          {STAR_NAMES.map((name, index) => (
-            <label key={name} className="pg-play-setup-field">
-              {name}
-              <input
-                type="number"
-                min="0"
-                step="any"
-                aria-label={`試遊の星 ${name}`}
-                value={startOverrides.stars[index] ?? ''}
-                onChange={(event) =>
-                  onStartOverridesChange({
-                    ...startOverrides,
-                    stars: startOverrides.stars.map((value, i) =>
-                      i === index ? event.target.value : value,
-                    ),
-                  })
-                }
-              />
-            </label>
-          ))}
+        <fieldset className="pg-play-setup-results">
+          <legend>他シナリオの実績</legend>
+          <p className="pg-hint pg-play-setup-wide">
+            書庫の作品から実績を選ぶと、全作品の試遊開始時に反映します。作品データやプレイヤーのセーブデータは変更しません。
+          </p>
+          <label className="pg-play-setup-field pg-play-setup-wide">
+            候補の作品
+            <select
+              aria-label="実績候補の作品"
+              value={activeResultScenarioId}
+              disabled={!scenarioIndexReady || publishedScenarios.length === 0}
+              onChange={(event) => setEditingResultScenarioId(event.target.value)}
+            >
+              {activeResultScenarioId &&
+                !publishedScenarios.some((entry) => entry.id === activeResultScenarioId) && (
+                  <option value={activeResultScenarioId}>
+                    {activeResultScenarioId}（書庫一覧にありません）
+                  </option>
+                )}
+              {publishedScenarios.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!scenarioIndexReady && (
+            <p className="pg-hint pg-play-setup-wide" role="status">
+              書庫一覧を読み込んでいます…
+            </p>
+          )}
+          {scenarioIndexReady && !scenarioIndexError && publishedScenarios.length === 0 && (
+            <p className="pg-hint pg-play-setup-wide">書庫に選択できる作品がありません。</p>
+          )}
+          {activeResultScenarioId &&
+            (!activeResultCatalog || activeResultCatalog.status === 'loading') && (
+              <p className="pg-hint pg-play-setup-wide" role="status">
+                実績候補を読み込んでいます…
+              </p>
+            )}
+          {activeResultScenarioId && activeResultCatalog?.status === 'error' && (
+            <div className="pg-play-setup-wide">
+              <p className="pg-error" role="alert">
+                {activeResultCatalog.message}
+              </p>
+              {!scenarioIndexError &&
+                publishedScenarios.some((entry) => entry.id === activeResultScenarioId) && (
+                  <button type="button" onClick={() => retryResultCatalog(activeResultScenarioId)}>
+                    候補を再読み込み
+                  </button>
+                )}
+            </div>
+          )}
+          {activeResultCatalog?.status === 'loaded' &&
+            (activeResultCatalog.results.length > 0 ? (
+              activeResultCatalog.results.map((result) => (
+                <label key={result.id} className="pg-check">
+                  <input
+                    type="checkbox"
+                    aria-label={`他シナリオ実績 ${result.name}（${result.id}）`}
+                    checked={(otherScenarioResults[activeResultScenarioId] ?? []).includes(
+                      result.id,
+                    )}
+                    onChange={(event) =>
+                      changeResultSelection(activeResultScenarioId, result.id, event.target.checked)
+                    }
+                  />
+                  {result.name}（{result.id}）
+                </label>
+              ))
+            ) : (
+              <p className="pg-hint pg-play-setup-wide">この作品に実績はありません。</p>
+            ))}
+          {selectedResultCount > 0 && (
+            <>
+              <p className="pg-hint pg-play-setup-wide" role="status">
+                選択中の実績 {selectedResultCount} 件
+              </p>
+              <ul className="pg-play-setup-wide">
+                {Object.entries(otherScenarioResults).flatMap(([sourceId, resultIds]) =>
+                  resultIds.map((resultId) => {
+                    const sourceName =
+                      publishedScenarios.find((entry) => entry.id === sourceId)?.title ?? sourceId;
+                    const catalog = resultCatalogFor(sourceId);
+                    const result =
+                      catalog?.status === 'loaded'
+                        ? catalog.results.find((entry) => entry.id === resultId)
+                        : undefined;
+                    const unavailable =
+                      catalog?.status === 'error' || (catalog?.status === 'loaded' && !result);
+                    return (
+                      <li key={`${sourceId}:${resultId}`}>
+                        {sourceName}: {result?.name ?? resultId}
+                        {unavailable && <strong>（利用できません）</strong>}
+                        {!catalog || catalog.status === 'loading' ? (
+                          <small>（確認中）</small>
+                        ) : null}
+                        <button
+                          type="button"
+                          aria-label={`${sourceName}の実績 ${resultId} を解除`}
+                          onClick={() => changeResultSelection(sourceId, resultId, false)}
+                        >
+                          解除
+                        </button>
+                      </li>
+                    );
+                  }),
+                )}
+              </ul>
+              {Object.keys(otherScenarioResults)
+                .filter((sourceId) => sourceId !== activeResultScenarioId)
+                .map((sourceId) => {
+                  const catalog = resultCatalogFor(sourceId);
+                  return catalog?.status === 'error' ? (
+                    <p key={sourceId} className="pg-error pg-play-setup-wide" role="alert">
+                      {catalog.message}
+                    </p>
+                  ) : null;
+                })}
+              <button
+                type="button"
+                className="pg-play-setup-wide"
+                onClick={() => onOtherScenarioResultsChange({})}
+              >
+                他シナリオ実績を全件クリア
+              </button>
+            </>
+          )}
         </fieldset>
       </details>
       {scenarioIndexError && (
@@ -754,7 +1083,7 @@ export function TestPlay({
         </p>
       )}
       {run && view && (
-        <div className={hasActions ? 'pg-action-layout' : 'pg-preview-scene'}>
+        <div className="pg-action-layout">
           <div className="pg-play-page page">
             <div className="page-head">
               <span className="title">{scenario.meta.title}</span>
@@ -776,53 +1105,51 @@ export function TestPlay({
               />
             )}
           </div>
-          {hasActions ? (
-            <section
-              className="card pg-action-panel"
-              data-open={actionOpen}
-              aria-label="試遊の状態と操作"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && actionOpen) setActionTab(undefined);
-              }}
+          <section
+            className="card pg-action-panel"
+            data-open={actionOpen}
+            aria-label="試遊の状態と操作"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && actionOpen) setActionTab(undefined);
+            }}
+          >
+            <div
+              className="tabs pg-action-tabs"
+              role="tablist"
+              data-actions={hasActions || undefined}
             >
-              <div className="tabs pg-action-tabs" role="tablist">
+              {actionTabs.map(({ tab, label }) => (
                 <button
+                  key={tab}
                   type="button"
                   role="tab"
-                  aria-selected={!showActions}
-                  onClick={() => selectActionTab('status')}
+                  aria-selected={activeActionTab === tab}
+                  onClick={() => selectActionTab(tab)}
                 >
-                  状態
+                  {label}
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={showActions}
-                  onClick={() => selectActionTab('action')}
-                >
-                  操作
-                </button>
-              </div>
-              <button
-                type="button"
-                className="chip-btn pg-action-close"
-                onClick={() => setActionTab(undefined)}
-              >
-                本文に戻る
-              </button>
-              <div className="scene-action-scroll" hidden={!showActions}>
-                {battlePanel}
-              </div>
-              <div className="pg-action-status" hidden={showActions}>
-                {previewStatus}
-              </div>
-            </section>
-          ) : (
-            <details className="pg-play-status card">
-              <summary>状態</summary>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="chip-btn pg-action-close"
+              onClick={() => setActionTab(undefined)}
+            >
+              本文に戻る
+            </button>
+            <div className="scene-action-scroll" hidden={activeActionTab !== 'action'}>
+              {battlePanel}
+            </div>
+            <div className="pg-action-status" hidden={activeActionTab !== 'status'}>
               {previewStatus}
-            </details>
-          )}
+            </div>
+            <div className="pg-action-status" hidden={activeActionTab !== 'magic'}>
+              {run && <MagicPanel state={run.state} onCast={castMagic} />}
+            </div>
+            <div className="pg-action-status" hidden={activeActionTab !== 'items'}>
+              {run && <ItemsPanel scenario={scenario} state={run.state} onUse={useItem} />}
+            </div>
+          </section>
           {run.log.length > 0 && (
             <ul className="pg-log">
               {run.log.map((l, i) => (

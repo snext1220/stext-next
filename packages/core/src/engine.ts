@@ -18,6 +18,7 @@ import {
   updateItems,
   updateParams,
   updateHpMp,
+  updateHpMpBoth,
   updateState,
   updateStats,
   type EffectContext,
@@ -367,6 +368,9 @@ export function createEngine(scenario: Scenario, options: EngineOptions = {}) {
         break;
       case 'mp':
         updateHpMp(ctx, undefined, effect);
+        break;
+      case 'both':
+        updateHpMpBoth(ctx, effect);
         break;
       case 'state':
         updateState(ctx, effect);

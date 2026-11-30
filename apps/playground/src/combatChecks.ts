@@ -310,7 +310,7 @@ function addItemChecks(scenario: Scenario, issues: CheckIssue[]) {
       error(path, `対象「${item.target}」の効果が空です`);
       return;
     }
-    if (item.target === 'hp' || item.target === 'mp') {
+    if (item.target === 'hp' || item.target === 'mp' || item.target === 'both') {
       if (effect === 'full' || effect === 'half') return;
       const range = validInteger(effect)
         ? ([Number(effect), Number(effect)] as const)
@@ -327,24 +327,26 @@ function addItemChecks(scenario: Scenario, issues: CheckIssue[]) {
         return;
       }
       const [minimum, maximum] = range;
-      const stat = item.target;
-      const minimumInitial = profiles.length
-        ? Math.min(...profiles.map((profile) => profile[stat]))
-        : undefined;
-      const maximumPossible = profiles.length
-        ? Math.max(...profiles.map((profile) => profile[stat] + 10))
-        : undefined;
-      if (minimumInitial !== undefined && minimum < -minimumInitial) {
-        warn(
-          path,
-          `${stat.toUpperCase()}の効果 ${effect} は、初期値が低い冒険者に使うと0未満になる可能性があります（減少量は0で下げ止まりません）`,
-        );
-      }
-      if (maximumPossible !== undefined && maximum >= maximumPossible) {
-        warn(
-          path,
-          `${stat.toUpperCase()}の効果 ${effect} は、初期値が満タンなら最大値 ${maximumPossible} で上限に達します`,
-        );
+      const stats: readonly ('hp' | 'mp')[] = item.target === 'both' ? ['hp', 'mp'] : [item.target];
+      for (const stat of stats) {
+        const minimumInitial = profiles.length
+          ? Math.min(...profiles.map((profile) => profile[stat]))
+          : undefined;
+        const maximumPossible = profiles.length
+          ? Math.max(...profiles.map((profile) => profile[stat] + 10))
+          : undefined;
+        if (minimumInitial !== undefined && minimum < -minimumInitial) {
+          warn(
+            path,
+            `${stat.toUpperCase()}の効果 ${effect} は、初期値が低い冒険者に使うと0未満になる可能性があります（減少量は0で下げ止まりません）`,
+          );
+        }
+        if (maximumPossible !== undefined && maximum >= maximumPossible) {
+          warn(
+            path,
+            `${stat.toUpperCase()}の効果 ${effect} は、初期値が満タンなら最大値 ${maximumPossible} で上限に達します`,
+          );
+        }
       }
       return;
     }

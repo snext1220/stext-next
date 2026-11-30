@@ -232,11 +232,13 @@ Playground のダイナミックヘルプ。旧 Playground の lib/reference.xml
 
 アイテムが作用する対象です。指定すると「使えるアイテム」になり、持ち物から使えます。
 
-- hp / mp / state
+- hp / mp / both / state
 - str / int / dex / krm
 - free1 / free2 / free3
 - param
 - none（何もしない）
+
+`both` はHPとMPに同じ効果を適用します。数値の範囲も1回だけ決め、その値を両方に使います。`full` と `half` はHP・MPそれぞれの最大値を基準にします。
 
 `none` は効果を計算せず、アイテムを消費するだけです（何が起こるかは本文で書きます）。
 
