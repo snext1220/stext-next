@@ -89,13 +89,13 @@ const pageStart = (title) => `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="${title}" />
-    <title>${title} | SORCERIAN Text</title>
+    <title>${title} | SORCERIAN NText</title>
     ${stylesheetLinks}
   </head>
   <body class="manual-page">
     <header class="topbar">
       <nav class="topbar-in">
-        <a class="brand" href="../">SORCERIAN Text</a>
+        <a class="brand" href="../">SORCERIAN NText</a>
         <a href="./">マニュアル一覧</a>
       </nav>
     </header>`;

@@ -122,6 +122,287 @@ describe('新・天の神々たち', () => {
     }
   });
 
+  it('lets either mountain route solve the mural and revisit its clues without repeating rewards', () => {
+    for (const [scene, exit] of [
+      ['260', '岩棚を抜けた'],
+      ['275', '尾根を抜けた'],
+    ] as const) {
+      const { engine, step: initial } = setup(scene);
+      let step = follow(engine, initial, [exit, '岩陰の古い祠を調べる']);
+      expect(engine.view(step.state, step.global).markdown).toContain('offering-mural.webp');
+      step = choose(engine, step, '祠の記録を読む');
+      const clues = engine.view(step.state, step.global).markdown;
+      expect(clues).toContain('赤ら顔の博学の王');
+      expect(clues).toContain('天地の美');
+      step = follow(engine, step, ['壁画の前に戻る', '壁画の歌を読み解く']);
+      expect(engine.view(step.state, step.global).markdown).toContain('offering-mural.webp');
+      step = choose(engine, step, '', '1234');
+      expect(step.state.scene).toBe('313');
+      expect(step.state.flags).not.toContain('f94');
+      step = choose(engine, step, 'もう一度歌を読み解く');
+      step = choose(engine, step, '', '2431');
+      expect(step.state.flags).toContain('f94');
+      step = follow(engine, step, [
+        '壁画の前に戻る',
+        'ユイターの石像へ戻る',
+        '岩陰の古い祠を調べる',
+      ]);
+      expect(engine.view(step.state, step.global).markdown).toContain('神々の証');
+      expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
+        '壁画の歌を読み解く',
+      );
+    }
+  });
+
+  it('uses the mural token to request a lighter gate fight without consuming wine', () => {
+    const option = '神々の証を示し、供物を届ける使命を伝える';
+    for (const wine of [1, 2]) {
+      const { engine, step: initial } = setup('400', ['f94']);
+      initial.state.chara.free1 = wine;
+      expect(engine.view(initial.state, initial.global).choices.map((c) => c.label)).toContain(
+        '葡萄酒を見せる',
+      );
+      let step = choose(engine, initial, option);
+      expect(step.state.chara.free1).toBe(wine);
+      expect(step.state.flags).not.toContain('f30');
+      expect(engine.view(step.state, step.global).enemies.map((enemy) => enemy.id)).toEqual([
+        'm62',
+      ]);
+      expect(step.global.results.gods ?? []).not.toEqual(
+        expect.arrayContaining(['r09', 'r10', 'r11']),
+      );
+      step = choose(engine, step, '門の神に勝った');
+      expect(step.state.flags).toContain('f30');
+      expect(step.state.chara.free1).toBe(wine);
+      expect(step.global.results.gods).toContain('r09');
+      expect(step.global.results.gods).not.toContain('r11');
+      step = choose(engine, step, '門をくぐる');
+      expect(step.state.scene).toBe('450');
+    }
+    const { engine, step: initial } = setup('400', ['f94']);
+    initial.state.chara.free1 = 0;
+    expect(engine.view(initial.state, initial.global).choices.map((c) => c.label)).not.toContain(
+      option,
+    );
+    expect(choose(engine, initial, '葡萄酒を見せる').state.scene).toBe('440');
+
+    const withoutToken = setup('400');
+    expect(
+      withoutToken.engine
+        .view(withoutToken.step.state, withoutToken.step.global)
+        .choices.map((c) => c.label),
+    ).not.toContain(option);
+    expect(choose(withoutToken.engine, withoutToken.step, '葡萄酒を見せる').state.scene).toBe(
+      '410',
+    );
+  });
+
+  it('reduces gate combat damage across dice and adventurer strengths', () => {
+    const regular = scenario.enemies.find((enemy) => enemy.id === 'm20');
+    const weaker = scenario.enemies.find((enemy) => enemy.id === 'm62');
+    if (!regular?.func || !weaker?.func) throw new Error('Missing gate combat formulas');
+    expect(regular.hp).toBe(30);
+    expect(weaker.hp).toBe(20);
+    const { step } = setup('400');
+    for (const [strength, normalMean, weakerMean] of [
+      [2, 11.5, 9.5],
+      [5, 8.5, 235 / 36],
+      [8, 201 / 36, 139 / 36],
+    ] as const) {
+      const character = { ...step.state.chara, str: strength };
+      let normal = 0;
+      let reduced = 0;
+      for (let left = 1; left <= 6; left++) {
+        for (let right = 1; right <= 6; right++) {
+          const dice = [left, right];
+          const normalHit = Math.max(0, computeDamage(regular.func, dice, character));
+          const reducedHit = Math.max(0, computeDamage(weaker.func, dice, character));
+          expect(reducedHit).toBeLessThanOrEqual(normalHit);
+          normal += normalHit;
+          reduced += reducedHit;
+        }
+      }
+      expect(normal / 36).toBeCloseTo(normalMean);
+      expect(reduced / 36).toBeCloseTo(weakerMean);
+      expect(reduced).toBeLessThan(normal);
+    }
+  });
+
+  it('warns before each bridge attempt and covers all dice outcomes', () => {
+    for (const [scene, enter, collapse, success, failures] of [
+      ['1115', '危険を承知で古い橋を渡る', '合計が2〜10', '合計が11〜12', 33],
+      ['1117', '危険を承知で支えられた橋を渡る', '合計が2〜4', '合計が5〜12', 6],
+    ] as const) {
+      let collapsed = 0;
+      for (let left = 1; left <= 6; left++) {
+        for (let right = 1; right <= 6; right++) {
+          const { engine, step: initial } = setup(scene, ['f40']);
+          initial.state.chara.hp = 30;
+          expect(initial.state.flags).not.toContain('f48');
+          expect(engine.view(initial.state, initial.global).markdown).toContain('崩');
+          let step = choose(engine, initial, enter);
+          const diceSpec = engine.view(step.state, step.global).dice;
+          expect(diceSpec).toBe('6:2');
+          const values = [(left - 0.5) / 6, (right - 0.5) / 6];
+          const dice = rollDice(() => values.shift()!, diceSpec).values;
+          const total = dice[0]! + dice[1]!;
+          const failed = scene === '1115' ? total <= 10 : total <= 4;
+          step = choose(engine, step, failed ? collapse : success);
+          if (failed) {
+            collapsed++;
+            expect(step.state.scene).toBe('9610');
+            expect(step.global.results.gods).toContain('r55');
+            expect(step.state.flags).not.toContain('f48');
+            expect(step.state.flags).not.toContain('f80');
+          } else {
+            if (scene === '1117') {
+              expect(step.state.chara.hp).toBe(25);
+              expect(step.state.flags).not.toContain('f48');
+              step = choose(engine, step, '東の岸に渡り切る');
+            } else {
+              expect(step.state.chara.hp).toBe(30);
+            }
+            expect(step.state.flags).toEqual(expect.arrayContaining(['f48', 'f80']));
+            expect(step.global.results.gods).toContain('r44');
+          }
+        }
+      }
+      expect(collapsed).toBe(failures);
+    }
+  });
+
+  it('allows retreat before crossing and handles bridge injury at zero HP', () => {
+    for (const [scene, retreat] of [
+      ['1115', '橋のたもとへ引き返す'],
+      ['1117', '控え室へ引き返す'],
+    ] as const) {
+      const { engine, step } = setup(scene, ['f40']);
+      const returned = choose(engine, step, retreat);
+      expect(returned.state.flags).not.toContain('f48');
+      expect(returned.global.results.gods ?? []).not.toContain('r44');
+    }
+    for (const hp of [4, 5, 6]) {
+      const { engine, step: initial } = setup('1117', ['f40', 'f95']);
+      initial.state.chara.hp = hp;
+      let step = follow(engine, initial, ['危険を承知で支えられた橋を渡る', '合計が5〜12']);
+      expect(step.state.chara.hp).toBe(hp - 5);
+      const choices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
+      if (hp <= 5) {
+        expect(choices).not.toContain('東の岸に渡り切る');
+        step = choose(engine, step, 'HPが0以下になった');
+        expect(step.state.scene).toBe('9600');
+        expect(step.state.flags).not.toContain('f48');
+      } else {
+        expect(choices).not.toContain('HPが0以下になった');
+        step = choose(engine, step, '東の岸に渡り切る');
+        expect(step.state.flags).toContain('f48');
+      }
+    }
+  });
+
+  it('keeps already crossed or repaired bridges safe when resuming older saves', () => {
+    for (const [scene, flags] of [
+      ['1113', ['f40', 'f48', 'f80']],
+      ['1129', ['f40', 'f48', 'f80', 'f95']],
+    ] as const) {
+      const { engine, step } = setup(scene, [...flags]);
+      const crossed = choose(engine, step, '東の岸へ渡る');
+      expect(crossed.state.scene).toBe('800');
+      expect(crossed.state.flags).toEqual(expect.arrayContaining(['f48', 'f80']));
+    }
+    const { engine, step: repaired } = setup('650', ['f40', 'f47']);
+    expect(repaired.state.flags).toContain('f48');
+    expect(repaired.state.flags).not.toContain('f80');
+    const crossed = follow(engine, repaired, ['広間へ戻る', '東の架け橋']);
+    expect(crossed.state.scene).toBe('800');
+    expect(engine.view(crossed.state, crossed.global).markdown).toContain('修理されたばかり');
+
+    const previousGate = setup('412', ['f94']);
+    expect(previousGate.step.state.flags).toContain('f30');
+    expect(choose(previousGate.engine, previousGate.step, '門をくぐる').state.scene).toBe('450');
+  });
+
+  it('opens the old bridge via the storeroom while allowing mistakes and retries', () => {
+    const { engine, step: initial } = setup('1101', ['f40']);
+    let step = follow(engine, initial, ['窓辺の装置を調べる', '橋守の覚え書きを読む']);
+    expect(engine.view(step.state, step.global).markdown).toContain('逆回り');
+    step = follow(engine, step, ['窓辺の装置に戻る', '遮光板を上へずらす', '窓辺の装置に戻る']);
+    step = follow(engine, step, ['遮光板を下へずらす', '先に錠の留め金を外す']);
+    expect(step.state.flags).not.toContain('f95');
+    step = follow(engine, step, [
+      'もう一度装置を調べる',
+      '遮光板を下へずらす',
+      '楔で爪を支える',
+      '装置を元に戻して控え室を見回す',
+      '窓辺の装置を調べる',
+      '遮光板を下へずらす',
+      '楔で爪を支える',
+      'ハンドルでばねを巻く',
+      '錠の留め金を外す',
+    ]);
+    expect(step.state.flags).toContain('f95');
+    expect(step.state.flags).not.toContain('f48');
+    step = choose(engine, step, '保守装置で古い橋を渡す');
+    expect(step.state.flags).not.toContain('f48');
+    expect(engine.view(step.state, step.global).markdown).toContain('HPが5減る');
+    step = follow(engine, step, ['危険を承知で支えられた橋を渡る', '合計が5〜12']);
+    step = choose(engine, step, '東の岸に渡り切る');
+    expect(step.state.flags).toEqual(expect.arrayContaining(['f80', 'f48']));
+    expect(step.global.results.gods).toContain('r44');
+    step = follow(engine, step, ['広間へ戻る', '東の架け橋']);
+    expect(step.state.scene).toBe('800');
+    step = engine.enterScene(step.state, step.global, '1101');
+    step = choose(engine, step, '開いた保管室を調べる');
+    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
+      '保守装置で古い橋を渡す',
+    );
+  });
+
+  it('preserves fastener counts and existing bridge and mirror states in the storeroom', () => {
+    const { engine, step: initial } = setup('750', ['f40', 'f48', 'f85']);
+    let step = engine.enterScene(initial.state, initial.global, '1101');
+    step = follow(engine, step, [
+      '窓辺の装置を調べる',
+      '遮光板を下へずらす',
+      '小さな留め具を一つ使って爪を支える',
+    ]);
+    expect(step.state.params.pi13).toBe(1);
+    step = follow(engine, step, [
+      'ばねを巻く準備をする',
+      'ハンドルでばねを巻く',
+      '錠の留め金を外す',
+    ]);
+    expect(step.state.flags).toEqual(expect.arrayContaining(['f48', 'f85', 'f95']));
+    expect(step.state.flags).not.toContain('f80');
+    expect(step.global.results.gods ?? []).not.toContain('r44');
+    expect(engine.view(step.state, step.global).markdown).toContain('橋はすでに修理');
+    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
+      '保守装置で古い橋を渡す',
+    );
+    step = engine.enterScene(step.state, step.global, '820');
+    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).toContain(
+      '控え室で読んだ方法を試す',
+    );
+  });
+
+  it('keeps an existing old bridge and allows borrowing the mirror after the storeroom', () => {
+    const { engine, step: initial } = setup('1101', ['f40', 'f48', 'f80', 'f83']);
+    let step = follow(engine, initial, [
+      '窓辺の装置を調べる',
+      '遮光板を下へずらす',
+      '楔で爪を支える',
+      'ハンドルでばねを巻く',
+      '錠の留め金を外す',
+    ]);
+    expect(step.state.flags).toEqual(expect.arrayContaining(['f48', 'f80', 'f95']));
+    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
+      '保守装置で古い橋を渡す',
+    );
+    expect(step.global.results.gods ?? []).not.toContain('r44');
+    step = follow(engine, step, ['控え室を見回す', '布の下を見る', '鏡を借りる']);
+    expect(step.state.flags).toContain('f85');
+  });
+
   it('lets the player read optional hints and combine only the clues they found', () => {
     const { engine, step: initial } = setup('1101');
     let step = choose(engine, initial, '石板を読む');
@@ -494,6 +775,8 @@ describe('新・天の神々たち', () => {
       '重りを下ろす',
       '留め具を外す',
       '留め具を戻して橋を固定する',
+      '危険を承知で古い橋を渡る',
+      '合計が11〜12',
       '東の岸へ渡る',
       '東屋へ向かう',
       '泉へ向かう',
