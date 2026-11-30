@@ -1,4 +1,3 @@
-import { convertPlaygroundJson, convertScenarioXml } from '@stext/convert';
 import {
   validateScenario,
   validateScenarioDraft,
@@ -17,7 +16,13 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { createScenarioArchive, findMissingResources, validateArchiveId } from './archive.js';
+import {
+  createScenarioArchive,
+  findMissingResources,
+  MAX_IMPORT_ARCHIVE_BYTES,
+  readScenarioArchive,
+  validateArchiveId,
+} from './archive.js';
 import {
   findCombatProblems,
   findImmediateProblems,
@@ -461,10 +466,17 @@ export function App() {
     });
   };
 
-  const open = async (s: Scenario, note: string) => {
+  const open = async (
+    s: Scenario,
+    note: string,
+    resources?: readonly { path: string; file: File }[],
+  ) => {
     const laid = autoLayout(s);
     try {
-      const id = await store.createProject(laid);
+      const id =
+        resources === undefined
+          ? await store.createProject(laid)
+          : await store.createProjectWithResources(laid, resources);
       if (!id) throw new Error('作品の作成が中断されました');
       setPreviewSession(null);
       setPreviewSetup({ projectId: undefined, overrides: emptyPreviewStartOverrides(laid) });
@@ -480,23 +492,44 @@ export function App() {
   };
 
   const openFile = async (
-    file: Pick<File, 'name' | 'text'> | undefined,
+    file: (Pick<File, 'name' | 'text'> & Partial<Pick<File, 'arrayBuffer' | 'size'>>) | undefined,
     handle?: LocalFileHandle,
   ) => {
     if (!file) return;
     try {
+      if (/\.zip$/i.test(file.name)) {
+        if (file.size !== undefined && file.size > MAX_IMPORT_ARCHIVE_BYTES)
+          throw new Error('ZIPのサイズが64 MiBを超えています');
+        if (!file.arrayBuffer)
+          throw new Error(
+            'ZIPファイルを読み込めません。このブラウザーからファイルを選び直してください',
+          );
+        const archive = readScenarioArchive({
+          name: file.name,
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        });
+        return await open(
+          archive.scenario,
+          `${file.name} を素材と一緒に開きました`,
+          archive.resources,
+        );
+      }
       const text = await file.text();
-      if (/\.xml$/i.test(file.name))
+      if (/\.xml$/i.test(file.name)) {
+        const { convertScenarioXml } = await import('@stext/convert');
         return await open(
           convertScenarioXml(text, {}).scenario,
           `${file.name} を変換して開きました`,
         );
+      }
       const data = JSON.parse(text) as Record<string, unknown>;
-      if (Array.isArray(data['edges']))
+      if (Array.isArray(data['edges'])) {
+        const { convertPlaygroundJson } = await import('@stext/convert');
         return await open(
           convertPlaygroundJson(data, {}).scenario,
           `${file.name}（旧 Playground）を変換して開きました`,
         );
+      }
       const v = validateScenarioDraft(data);
       if (!v.ok)
         throw new Error(
@@ -525,10 +558,18 @@ export function App() {
       if (fallbackFile) {
         await openFile(fallbackFile);
       } else {
-        const handle = await pickLocalFile(true);
+        const handle = await pickLocalFile(true, true);
         if (!handle) return;
         const file = await handle.getFile();
-        await openFile({ name: handle.name, text: () => file.text() }, handle);
+        await openFile(
+          {
+            name: handle.name,
+            text: () => file.text(),
+            arrayBuffer: file.arrayBuffer?.bind(file),
+            size: file.size,
+          },
+          handle,
+        );
       }
       setShowWorkMenu(false);
     } catch (error) {

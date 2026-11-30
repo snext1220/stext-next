@@ -171,6 +171,57 @@ describe('draft project recovery', () => {
     expect(reopened.result.current.resources).toHaveLength(1);
   });
 
+  it('creates an imported project and all its resources in one operation', async () => {
+    await seed('active-project', draft());
+    localStorage.setItem(CURRENT_PROJECT_KEY, 'active-project');
+    const { result } = renderHook(() => useScenarioStore());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const imported = emptyScenario('ZIPから読み込んだ作品');
+    imported.meta.id = 'zip-work';
+    const image = new File(['image'], 'scene.png', { type: 'image/png' });
+    const audio = new File(['audio'], 'theme.mp3', { type: 'audio/mpeg' });
+    let projectId = '';
+
+    await act(async () => {
+      projectId = (await result.current.createProjectWithResources(imported, [
+        { path: 'capture/scene.png', file: image },
+        { path: 'bgm/theme.mp3', file: audio },
+      ]))!;
+    });
+
+    expect(result.current.projectId).toBe(projectId);
+    expect(result.current.scenario).toEqual(imported);
+    expect(result.current.resources.map((resource) => resource.path)).toEqual([
+      'capture/scene.png',
+      'bgm/theme.mp3',
+    ]);
+    expect(await readRecord(projectId)).toMatchObject({ scenario: imported });
+    expect(await readResources(projectId)).toHaveLength(2);
+    expect(await readResources('active-project')).toEqual([]);
+  });
+
+  it('does not create an imported project when resource validation fails', async () => {
+    await seed('active-project', draft());
+    localStorage.setItem(CURRENT_PROJECT_KEY, 'active-project');
+    const { result } = renderHook(() => useScenarioStore());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    const imported = emptyScenario('検証エラー');
+    const invalid = new File(['invalid'], 'unsupported.txt');
+
+    await act(async () => {
+      await expect(
+        result.current.createProjectWithResources(imported, [
+          { path: 'capture/unsupported.txt', file: invalid },
+        ]),
+      ).rejects.toThrow();
+    });
+
+    expect(result.current.projectId).toBe('active-project');
+    expect(result.current.scenario).toEqual(draft());
+    expect(result.current.projects).toHaveLength(1);
+    expect(await readResources('active-project')).toEqual([]);
+  });
+
   it('restores the latest draft when no current project is recorded', async () => {
     await seed('draft-project', draft());
     const { result } = renderHook(() => useScenarioStore());

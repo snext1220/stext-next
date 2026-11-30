@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 
 export interface LocalFileHandle {
   readonly name: string;
-  getFile: () => Promise<Pick<File, 'text'>>;
+  getFile: () => Promise<Pick<File, 'text'> & Partial<Pick<File, 'arrayBuffer' | 'size'>>>;
   requestPermission: (options: { mode: 'readwrite' }) => Promise<PermissionState>;
   createWritable: () => Promise<{
     write: (data: string) => Promise<void>;
@@ -96,7 +96,10 @@ export async function reflectLocalFile(
   return { ...link, baseline: text, reflectedAt: new Date().toISOString() };
 }
 
-export async function pickLocalFile(includeXml = false): Promise<LocalFileHandle | undefined> {
+export async function pickLocalFile(
+  includeXml = false,
+  includeZip = false,
+): Promise<LocalFileHandle | undefined> {
   if (!window.isSecureContext || !window.showOpenFilePicker)
     throw new Error('この環境ではローカルファイル連携を利用できません');
   let handles: LocalFileHandle[];
@@ -105,10 +108,16 @@ export async function pickLocalFile(includeXml = false): Promise<LocalFileHandle
       multiple: false,
       types: [
         {
-          description: includeXml ? 'シナリオJSON・XML' : 'シナリオJSON',
-          accept: includeXml
-            ? { 'application/json': ['.json'], 'application/xml': ['.xml'] }
-            : { 'application/json': ['.json'] },
+          description: includeZip
+            ? 'シナリオJSON・XML・ZIP'
+            : includeXml
+              ? 'シナリオJSON・XML'
+              : 'シナリオJSON',
+          accept: {
+            'application/json': ['.json'],
+            ...(includeXml ? { 'application/xml': ['.xml'] } : {}),
+            ...(includeZip ? { 'application/zip': ['.zip'] } : {}),
+          },
         },
       ],
       excludeAcceptAllOption: true,

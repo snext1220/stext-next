@@ -1,9 +1,15 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { validateScenario, validateScenarioDraft, type DraftScenario } from '@stext/schema';
 import { emptyScenario } from './model.js';
 import type { LocalResource } from './resources.js';
-import { createScenarioArchive, findMissingResources, validateArchiveId } from './archive.js';
+import {
+  createScenarioArchive,
+  findMissingResources,
+  MAX_IMPORT_ARCHIVE_BYTES,
+  readScenarioArchive,
+  validateArchiveId,
+} from './archive.js';
 
 function resource(projectId: string, path: string, body: string): LocalResource {
   return {
@@ -19,6 +25,114 @@ function resource(projectId: string, path: string, body: string): LocalResource 
 }
 
 describe('scenario archive', () => {
+  it('imports the standard archive and preserves drafts and unreferenced media', async () => {
+    const scenario: DraftScenario = {
+      ...emptyScenario(),
+      meta: { id: 'draft', title: '未完成' },
+      scenes: [
+        {
+          id: '0',
+          text: '',
+          choices: [{ label: '', to: [''], cast: ['HEA'] }],
+          effects: { hp: '1..' },
+        },
+      ],
+    };
+    const blob = await createScenarioArchive('project-1', scenario, [
+      resource('project-1', 'capture/keep.png', 'keep'),
+      resource('project-1', 'bgm/unreferenced.mp3', 'audio'),
+    ]);
+
+    const imported = readScenarioArchive({
+      name: 'draft.zip',
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+    });
+
+    expect(imported.scenario).toEqual(scenario);
+    expect(imported.resources.map(({ path }) => path)).toEqual([
+      'capture/keep.png',
+      'bgm/unreferenced.mp3',
+    ]);
+    expect(await imported.resources[0]!.file.text()).toBe('keep');
+    expect(imported.resources[1]!.file.type).toBe('audio/mpeg');
+  });
+
+  it('rejects unsafe ZIP paths and resource sizes before extracting media', () => {
+    const scenario = emptyScenario();
+    scenario.meta.id = 'forest';
+    const unsafe = zipSync({
+      'forest/scenario.json': strToU8(JSON.stringify(scenario)),
+      'forest/../secret.png': strToU8('unsafe'),
+    });
+    expect(() => readScenarioArchive({ name: 'unsafe.zip', bytes: unsafe })).toThrow(
+      /安全でないZIPパス/,
+    );
+
+    const oversized = zipSync({
+      'forest/scenario.json': strToU8(JSON.stringify(scenario)),
+      'forest/capture/large.png': strToU8('small body'),
+    });
+    const dataView = new DataView(oversized.buffer, oversized.byteOffset, oversized.byteLength);
+    let centralOffset = -1;
+    for (let index = 0; index + 46 <= oversized.length; index++) {
+      if (dataView.getUint32(index, true) !== 0x02014b50) continue;
+      const nameLength = dataView.getUint16(index + 28, true);
+      const name = strFromU8(oversized.subarray(index + 46, index + 46 + nameLength));
+      if (name === 'forest/capture/large.png') {
+        centralOffset = index;
+        break;
+      }
+    }
+    expect(centralOffset).toBeGreaterThanOrEqual(0);
+    dataView.setUint32(centralOffset + 24, 50 * 1024 * 1024 + 1, true);
+    expect(() => readScenarioArchive({ name: 'oversized.zip', bytes: oversized })).toThrow(
+      /上限50 MiB/,
+    );
+  });
+
+  it('rejects data that does not match the ZIP entry checksum', () => {
+    const scenario = emptyScenario();
+    scenario.meta.id = 'forest';
+    const archive = zipSync({
+      'forest/scenario.json': strToU8(JSON.stringify(scenario)),
+    });
+    const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
+    let centralOffset = -1;
+    for (let index = 0; index + 46 <= archive.length; index++) {
+      if (view.getUint32(index, true) === 0x02014b50) {
+        centralOffset = index;
+        break;
+      }
+    }
+    expect(centralOffset).toBeGreaterThanOrEqual(0);
+    view.setUint32(centralOffset + 16, view.getUint32(centralOffset + 16, true) ^ 1, true);
+
+    expect(() => readScenarioArchive({ name: 'corrupt.zip', bytes: archive })).toThrow(
+      /ZIPの内容が破損/,
+    );
+  });
+
+  it('rejects ZIP files that exceed the archive byte limit', () => {
+    expect(() =>
+      readScenarioArchive({
+        name: 'large.zip',
+        bytes: new Uint8Array(MAX_IMPORT_ARCHIVE_BYTES + 1),
+      }),
+    ).toThrow(/ZIPのサイズが64 MiB/);
+  });
+
+  it('rejects ZIP files with too many entries before extracting them', () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 4097 }, (_, index) => [`forest/${index}.png`, new Uint8Array()]),
+    );
+    expect(() =>
+      readScenarioArchive({
+        name: 'many-entries.zip',
+        bytes: zipSync(files),
+      }),
+    ).toThrow(/4,096件を超えています/);
+  });
+
   it('backs up unfinished values and resources in a readable draft', async () => {
     const scenario: DraftScenario = {
       ...emptyScenario(),

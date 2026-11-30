@@ -10,6 +10,7 @@
 | [baku01-v2-migration.md](./baku01-v2-migration.md) | 「序：黒船来航」のv2移行追加対応（文言整理実装済み） |
 | [bgm-revision-plan.md](./bgm-revision-plan.md) | BGM設定の改定仕様 |
 | [playground-data-management.md](./playground-data-management.md) | Playground のローカルリソース管理・ZIP出力仕様 |
+| [playground-zip-import.md](./playground-zip-import.md) | Playground の標準ZIP読み込み・素材自動登録仕様（実装済み） |
 | [playground-local-file-sync.md](./playground-local-file-sync.md) | Playground のローカルシナリオJSONへの反映仕様（実装済み） |
 | [playground-submission-plan.md](./playground-submission-plan.md) | Playground の作品提出方法の変更計画 |
 | [playground-battle-preview.md](./playground-battle-preview.md) | Playground 試遊の戦闘機能仕様（レビュー待ち） |

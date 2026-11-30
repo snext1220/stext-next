@@ -19,6 +19,7 @@ export const kitFiles = [
     'scenario-illustration.md',
     'scenario-review.md',
     'scenario-format.md',
+    'route-verification.md',
     'references.md',
   ].map((name) => `guidance/${name}`),
 ];

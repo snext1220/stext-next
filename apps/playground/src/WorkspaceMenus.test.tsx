@@ -38,9 +38,13 @@ describe('WorkDialog', () => {
 
   it('uses the saved-project list and no longer offers named storage', () => {
     const callbacks = props();
-    render(<WorkDialog {...callbacks} />);
+    const { container } = render(<WorkDialog {...callbacks} />);
 
     expect(screen.queryByText(/マイストレージ/)).toBeNull();
+    expect(screen.getByText(/Playground標準ZIPを開けます。ZIPの素材は自動登録/)).toBeTruthy();
+    expect(container.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(
+      '.json,.xml,.zip',
+    );
     fireEvent.click(screen.getByRole('button', { name: '作品一覧を開く' }));
     expect(callbacks.onOpenSavedProjects).toHaveBeenCalledOnce();
     expect(callbacks.onClose).toHaveBeenCalledOnce();

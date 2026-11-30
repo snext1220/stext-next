@@ -9,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
+import { strToU8, zipSync } from 'fflate';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyScenario } from './model.js';
 
@@ -525,7 +526,15 @@ it('opens and automatically links a file once, preserves its exact baseline and 
   fireEvent.click(screen.getByRole('button', { name: 'ファイルを選択…' }));
   expect(picker).toHaveBeenCalledOnce();
   expect(picker.mock.calls[0]?.[0]).toMatchObject({
-    types: [{ accept: { 'application/json': ['.json'], 'application/xml': ['.xml'] } }],
+    types: [
+      {
+        accept: {
+          'application/json': ['.json'],
+          'application/xml': ['.xml'],
+          'application/zip': ['.zip'],
+        },
+      },
+    ],
   });
   expect(container.querySelector('.pg-main')?.hasAttribute('inert')).toBe(true);
   fireEvent.keyDown(window, { key: 'Escape' });
@@ -702,3 +711,39 @@ it('keeps file-input imports available without File System Access and does not a
     await readResources.mock.results.at(-1)!.value;
   });
 }, 15000);
+
+it('imports a standard ZIP with its media as a new project', async () => {
+  await seedProjects([emptyScenario('現在の作品')]);
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:imported-resource');
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  const imported = emptyScenario('ZIPから読み込んだ作品');
+  imported.meta.id = 'zip-work';
+  imported.meta.bgm = { main: 'theme' };
+  imported.scenes[0]!.text = '![森](tree.png)';
+  const archive = zipSync({
+    'zip-work/scenario.json': strToU8(JSON.stringify(imported)),
+    'zip-work/capture/tree.png': strToU8('image'),
+    'zip-work/bgm/theme.mp3': strToU8('audio'),
+  });
+  const file = new File([archive], 'zip-work.zip', { type: 'application/zip' });
+  const { App } = await import('./App.js');
+  const { container } = render(<App />);
+  await screen.findByDisplayValue('現在の作品');
+  fireEvent.click(screen.getByRole('button', { name: '作品…' }));
+  fireEvent.change(container.querySelector('input[type="file"]')!, {
+    target: { files: [file] },
+  });
+
+  await screen.findByDisplayValue('ZIPから読み込んだ作品');
+  expect(screen.getByText('zip-work.zip を素材と一緒に開きました')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: /素材/ }));
+  await screen.findByText('登録済み · tree.png');
+  await screen.findByText('登録済み · theme.mp3');
+  fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
+  fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+  await screen.findByAltText('森');
+  expect(screen.getByAltText<HTMLImageElement>('森').getAttribute('src')).toBe(
+    'blob:imported-resource',
+  );
+  expect(container.querySelector('audio')?.getAttribute('src')).toContain('blob:');
+});

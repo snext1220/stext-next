@@ -35,6 +35,11 @@ export interface InitialProject {
   error?: string;
 }
 
+export interface NewProjectResource {
+  path: string;
+  file: File;
+}
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
@@ -120,6 +125,50 @@ export async function saveScenario(id: string, scenario: Scenario): Promise<void
       updatedAt: new Date().toISOString(),
     } satisfies StoredScenario);
     await completed;
+  } finally {
+    database.close();
+  }
+}
+
+export async function saveProjectWithResources(
+  id: string,
+  scenario: Scenario,
+  resources: readonly NewProjectResource[],
+): Promise<LocalResource[]> {
+  const now = new Date().toISOString();
+  const paths = new Set<string>();
+  const records = resources.map(({ path, file }) => {
+    const validationError = validateResourceFile(path, file);
+    if (validationError) throw new Error(`${path}: ${validationError}`);
+    const key = path.toLocaleLowerCase('en-US');
+    if (paths.has(key)) throw new Error(`素材パスが重複しています: ${path}`);
+    paths.add(key);
+    const mimeType = resourceMimeType(file);
+    return {
+      projectId: id,
+      scenarioId: scenario.meta.id,
+      path,
+      fileName: file.name,
+      mimeType,
+      blob: file.slice(0, file.size, mimeType),
+      createdAt: now,
+      updatedAt: now,
+    } satisfies LocalResource;
+  });
+
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction([SCENARIOS_STORE, RESOURCES_STORE], 'readwrite');
+    const completed = transactionComplete(transaction);
+    transaction.objectStore(SCENARIOS_STORE).add({
+      id,
+      scenario,
+      updatedAt: now,
+    } satisfies StoredScenario);
+    const resourceStore = transaction.objectStore(RESOURCES_STORE);
+    for (const resource of records) resourceStore.add(resource);
+    await completed;
+    return records;
   } finally {
     database.close();
   }

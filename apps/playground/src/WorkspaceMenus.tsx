@@ -116,7 +116,10 @@ export function WorkDialog({
 
           <section>
             <h3>ファイルから読み込む</h3>
-            <p className="pg-hint">stext/2 JSON、旧 scenario.xml、旧 Playground JSONを開けます。</p>
+            <p className="pg-hint">
+              stext/2 JSON、旧 scenario.xml、旧 Playground
+              JSON、Playground標準ZIPを開けます。ZIPの素材は自動登録されます。
+            </p>
             {autoLink && (
               <p className="pg-hint">
                 IDを設定したstext/2 JSONは保存先としても連携します。
@@ -134,7 +137,7 @@ export function WorkDialog({
               ref={fileInput}
               id="work-open-file"
               type="file"
-              accept=".json,.xml"
+              accept=".json,.xml,.zip"
               hidden
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];

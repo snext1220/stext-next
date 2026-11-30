@@ -19,7 +19,7 @@
 ## 確認と提出
 
 1. [Playground](https://snext1220.github.io/stext-next/playground/) の［作品…］から作品フォルダーの `scenario.json` を読み込みます。
-2. ［素材］で作品内の画像・音声を登録し、［検査］と［試遊］を行います。検査結果を AI に伝えると修正を相談できます。検査を通ってもすべての分岐が正しいとは限りません。
+2. ［素材］で作品内の画像・音声を登録し、［検査］と［試遊］を行います。検査結果を AI に伝えると修正を相談できます。検査を通ってもすべての分岐が正しいとは限りません。[ルート検証](guidance/route-verification.md)を参考に、条件の成立前後や各結末を実際に試し、未確認の項目も記録してください。練習できる独自の分岐例は[形式の要点](guidance/scenario-format.md)にあります。
 3. ［エクスポート…］で ZIP を作り、展開して中身を確認します。Playground は ZIP を直接読み込めません。設定や原案メモ、公開したくないファイルは作品 ZIP に含めないでください。
 
 詳しくは [AI制作マニュアル](https://snext1220.github.io/stext-next/manual/ai-authoring.html)と [Playground マニュアル](https://snext1220.github.io/stext-next/manual/playground.html)を参照してください。登録しない素材は Playground の ZIP に入りません。JSON と素材のバックアップも残してください。

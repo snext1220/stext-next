@@ -14,11 +14,12 @@ import {
   loadInitialProject,
   loadProject,
   saveProjectResource,
+  saveProjectWithResources,
   saveScenario,
   setCurrentProjectId,
   updateProjectResourceScenarioId,
 } from './store-persistence.js';
-import type { ProjectSummary } from './store-persistence.js';
+import type { NewProjectResource, ProjectSummary } from './store-persistence.js';
 import type { LocalResource } from './resources.js';
 import { emptyScenario } from './model.js';
 import { useScenarioHistory } from './store-history.js';
@@ -42,6 +43,10 @@ export interface Store {
   openProject: (id: string) => Promise<Scenario>;
   deleteProject: (id: string) => Promise<boolean>;
   createProject: (scenario: Scenario) => Promise<string | undefined>;
+  createProjectWithResources: (
+    scenario: Scenario,
+    resources: readonly NewProjectResource[],
+  ) => Promise<string | undefined>;
   resources: LocalResource[];
   resourcesReady: boolean;
   resourceError: string | null;
@@ -155,7 +160,7 @@ export function useScenarioStore(): Store {
   }, [ready, projectId, scenario]);
 
   useEffect(() => {
-    if (!ready || !projectId) return;
+    if (!ready || !projectId || resourcesOwnerId === projectId) return;
     let active = true;
     void listProjectResources(projectId).then(
       (loaded) => {
@@ -174,27 +179,26 @@ export function useScenarioStore(): Store {
     return () => {
       active = false;
     };
-  }, [ready, projectId]);
+  }, [ready, projectId, resourcesOwnerId]);
 
   useEffect(() => {
-    if (!ready || !projectId || resourcesOwnerId !== projectId) return;
+    if (!ready || !projectId || resourcesOwnerId !== projectId || !resourcesReady) return;
     let active = true;
-    void updateProjectResourceScenarioId(projectId, scenario.meta.id).then(
-      async () => {
-        const loaded = await listProjectResources(projectId);
+    void updateProjectResourceScenarioId(projectId, scenario.meta.id)
+      .then(() => listProjectResources(projectId))
+      .then((loaded) => {
         if (active) setResources(loaded);
-      },
-      (error: unknown) => {
+      })
+      .catch((error: unknown) => {
         if (active) {
           setResourceErrorOwnerId(projectId);
           setResourceError(error instanceof Error ? error.message : String(error));
         }
-      },
-    );
+      });
     return () => {
       active = false;
     };
-  }, [ready, projectId, resourcesOwnerId, scenario.meta.id]);
+  }, [ready, projectId, resourcesOwnerId, resourcesReady, scenario.meta.id]);
 
   const retrySave = useCallback(() => {
     if (!ready || !projectId) return;
@@ -347,6 +351,61 @@ export function useScenarioStore(): Store {
     [projectId, scenario, resetHistory],
   );
 
+  const createProjectWithResources = useCallback(
+    async (next: Scenario, importedResources: readonly NewProjectResource[]) => {
+      if (!ready || !projectId) throw new Error('作品をまだ読み込めません');
+      if (snapshotting.current) throw new Error('ZIP作成用のデータを確定中です');
+      if (saveTimer.current !== null) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      const version = ++saveVersion.current;
+      setTransitioning(true);
+      setSaveStatus('saving');
+      setSaveError(null);
+      try {
+        await resourceQueue.current;
+        const save = saveQueue.current.then(() => saveScenario(projectId, scenario));
+        saveQueue.current = save.catch(() => {});
+        await save;
+
+        const id = createProjectId();
+        const savedResources = await saveProjectWithResources(id, next, importedResources);
+        const updatedAt = savedResources[0]?.updatedAt ?? new Date().toISOString();
+        if (version !== saveVersion.current) return;
+        setCurrentProjectId(id);
+        skipNextSave.current = true;
+        resetHistory();
+        setProjectId(id);
+        setScenario(next);
+        setProjects((current) => [
+          {
+            id,
+            title: next.meta.title || '無題',
+            scenarioId: next.meta.id,
+            updatedAt,
+          },
+          ...current.filter((project) => project.id !== id),
+        ]);
+        setResources(savedResources);
+        setResourcesOwnerId(id);
+        setResourcesReady(true);
+        setResourceError(null);
+        setResourceErrorOwnerId(id);
+        setSaveStatus('saved');
+        setSaveError(null);
+        return id;
+      } catch (error) {
+        if (version === saveVersion.current) {
+          setSaveStatus('error');
+          setSaveError(error instanceof Error ? error.message : String(error));
+        }
+        throw error;
+      } finally {
+        setTransitioning(false);
+      }
+    },
+    [projectId, ready, resetHistory, scenario],
+  );
+
   const registerResource = useCallback(
     (path: string, file: File) => {
       if (snapshotting.current)
@@ -457,6 +516,7 @@ export function useScenarioStore(): Store {
     openProject,
     deleteProject,
     createProject,
+    createProjectWithResources,
     resources: resourcesOwnerId === projectId ? resources : [],
     resourcesReady: resourcesReady && resourcesOwnerId === projectId,
     resourceError: resourceErrorOwnerId === projectId ? resourceError : null,
