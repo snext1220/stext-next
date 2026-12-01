@@ -110,15 +110,22 @@ describe('gods feature demonstrations', () => {
     expect(hint.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('accepts a wrong ridge number and allows trying the right one', () => {
+  it('allows an old ridge puzzle save to return to the ridge', () => {
     renderGods('300');
-    fireEvent.change(screen.getByLabelText('移動する番号'), { target: { value: '302' } });
-    fireEvent.click(screen.getByRole('button', { name: '移動する' }));
-    expect(screen.getByText(/石板は静かなままだ/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /もう一度石板を調べる/ }));
-    fireEvent.change(screen.getByLabelText('移動する番号'), { target: { value: '301' } });
-    fireEvent.click(screen.getByRole('button', { name: '移動する' }));
-    expect(screen.getByText(/日輪は太陽の神フェリス/)).toBeTruthy();
+    expect(screen.queryByLabelText('移動する番号')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /尾根に戻る/ }));
+    expect(screen.getByRole('button', { name: /日輪を戴いた石像を調べる/ })).toBeTruthy();
+  });
+
+  it('allows retrying the mural puzzle after a wrong answer', () => {
+    renderGods('310');
+    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '2431' } });
+    fireEvent.click(screen.getByRole('button', { name: '回答する' }));
+    expect(screen.getByText(/四柱を巡る前に光は消えてしまった/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /もう一度壁画を読み解く/ }));
+    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '3124' } });
+    fireEvent.click(screen.getByRole('button', { name: '回答する' }));
+    expect(screen.getByText(/神々の証を受けたようだ/)).toBeTruthy();
   });
 
   it('shows two eight-sided dice and the fortune choices', () => {
