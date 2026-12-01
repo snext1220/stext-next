@@ -93,11 +93,11 @@ describe('guide and toolbox pages', () => {
         })
         .getAttribute('src'),
     ).toBe('/assets/site/ntext-promo.webp');
-    expect(
-      screen
-        .getByRole('img', { name: 'NextからText、そしてNTextへ…冒険譚を受け継ぎ、新しい世代へ。' })
-        .getAttribute('src'),
-    ).toBe('/assets/site/banner/ntext-history-660x80.png');
+    const historyBanner = screen.getByRole('img', {
+      name: 'NextからText、そしてNTextへ…冒険譚を受け継ぎ、新しい世代へ。',
+    });
+    expect(historyBanner.getAttribute('src')).toBe('/assets/site/banner/ntext-history-660x80.png');
+    expect(historyBanner.closest('.image-preview-trigger')).toBeNull();
     expect(document.getElementById('about-sorcerian')).not.toBeNull();
   });
 
@@ -181,11 +181,11 @@ describe('guide and toolbox pages', () => {
     expect(screen.getByText(/7本のシナリオを遊べます/)).toBeTruthy();
     expect(screen.getByText(/NTextは、STextのシナリオとセーブデータ/)).toBeTruthy();
     expect(container.querySelector('.doc-banner-links')?.children).toHaveLength(2);
-    expect(
-      screen
-        .getByRole('img', { name: 'ソーサリアン NText。遊ぶ。創る。無限の冒険譚へ。' })
-        .getAttribute('src'),
-    ).toBe('/assets/site/banner/ntext-660x80.png');
+    const ntextBanner = screen.getByRole('img', {
+      name: 'ソーサリアン NText。遊ぶ。創る。無限の冒険譚へ。',
+    });
+    expect(ntextBanner.getAttribute('src')).toBe('/assets/site/banner/ntext-660x80.png');
+    expect(ntextBanner.closest('.image-preview-trigger')).toBeNull();
     expect(screen.getByRole('heading', { name: '謝辞' })).toBeTruthy();
     const acknowledgementLinks = [
       ['ときのじさん', 'https://x.com/toki_s1'],

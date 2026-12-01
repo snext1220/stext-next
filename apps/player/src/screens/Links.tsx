@@ -1,4 +1,3 @@
-import { ImagePreview } from '@stext/ui';
 import { siteImageUrl } from '../config.js';
 import { DocPage, DocSheet, ExtLink } from './Doc.js';
 
@@ -101,12 +100,13 @@ export function Links() {
           そして2026年、NTextは、STextのシナリオとセーブデータを引き継ぎながら、プレイヤーを次世代向けに作り直したものです。NextからText、そしてNTextへ――それぞれの試みを通じて、ソーサリアンの物語を楽しみ、創る場をつないでいます。
         </p>
 
-        <ImagePreview
-          triggerClassName="doc-banner"
+        <img
+          className="doc-banner"
           src={siteImageUrl('banner/ntext-660x80.png')}
           alt="ソーサリアン NText。遊ぶ。創る。無限の冒険譚へ。"
           width={660}
           height={80}
+          loading="lazy"
         />
         <h3>謝辞</h3>
         <p>ソーサリアン NText の開発にあたり、多くの皆さまにご協力いただきました。</p>

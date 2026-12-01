@@ -1950,7 +1950,8 @@ span.level {
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: none;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   margin: 0;
   object-fit: initial;
   border-radius: 3px;
@@ -2871,10 +2872,19 @@ label.drop {
 }
 .image-preview-trigger.doc-banner {
   display: block;
+  max-width: 100%;
   margin-top: 12px;
 }
 .image-preview-trigger.doc-banner > img {
   display: block;
+  max-width: 100%;
+  height: auto;
+}
+img.doc-banner {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-top: 12px;
 }
 .doc-banner-link {
   display: inline-block;
