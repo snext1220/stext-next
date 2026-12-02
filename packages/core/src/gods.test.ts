@@ -239,58 +239,6 @@ describe('新・天の神々たち', () => {
     expect(engine.view(step.state, step.global).bgm).toBe(bgm);
   });
 
-  it.each([
-    ['1160', '253', 'battle.m4a'],
-    ['1161', '254', 'bad.m4a'],
-    ['1170', '206', 'battle.m4a'],
-    ['1171', '207', 'bad.m4a'],
-    ['1172', '242', 'battle.m4a'],
-    ['1173', '245', 'bad.m4a'],
-    ['1181', '113', 'village.m4a'],
-    ['1182', '117', 'village.m4a'],
-    ['1183', '114', 'village.m4a'],
-    ['1184', '118', 'bad.m4a'],
-    ['759', '1041', 'ending.mp3'],
-  ])('restores legacy scene %s without replaying effects', (oldId, newId, bgm) => {
-    const original = scenario.scenes.find((scene) => scene.id === newId);
-    const legacy = scenario.scenes.find((scene) => scene.id === oldId);
-    if (!original || !legacy) throw new Error(`Missing scene ${oldId} or ${newId}`);
-    expect(legacy.text).toBe(original.text);
-    expect(legacy.choices).toEqual(original.choices);
-    expect(legacy.effects).toEqual(original.effects);
-    expect(legacy.enemies).toEqual(original.enemies);
-    expect(legacy.end).toBe(original.end);
-
-    const { engine, step } = setup('10');
-    step.state.scene = oldId;
-    step.state.isEnded = legacy.end !== undefined;
-    const stateBefore = structuredClone(step.state);
-    const globalBefore = structuredClone(step.global);
-    const view = engine.view(step.state, step.global);
-    expect(view.bgm).toBe(bgm);
-    expect(step.state).toEqual(stateBefore);
-    expect(step.global).toEqual(globalBefore);
-    if (!legacy.end) {
-      const current = engine.view({ ...step.state, scene: newId }, step.global);
-      expect(view.markdown).toBe(current.markdown);
-      expect(view.choices).toEqual(current.choices);
-    }
-  });
-
-  it.each([
-    ['1160', '引き返して女の子を助ける', undefined, '252'],
-    ['1170', '構わず岩壁を直登する', undefined, '207'],
-    ['1172', 'それでも走り抜ける', undefined, '245'],
-    ['1181', '', '巫女', '114'],
-    ['1182', '考え直す', undefined, '113'],
-    ['1183', '自分で神々の庭園へ届ける', undefined, '115'],
-    ['759', '村の広場へ戻る', undefined, '1040'],
-  ])('continues a saved legacy scene %s', (oldId, label, input, target) => {
-    const { engine, step } = setup('10');
-    step.state.scene = oldId;
-    expect(choose(engine, step, label, input).state.scene).toBe(target);
-  });
-
   it('displays scene illustrations with available assets and respects the final battle branches', () => {
     const illustrations: Record<string, string> = {
       '10': 'village.webp',
@@ -330,6 +278,30 @@ describe('新・天の神々たち', () => {
 
   it('has consistent scenario references and an achievement for every bad ending', () => {
     expect(checkScenario(scenario)).toEqual([]);
+    for (const id of [
+      '300',
+      '301',
+      '302',
+      '312',
+      '412',
+      '676',
+      '759',
+      '1160',
+      '1161',
+      '1170',
+      '1171',
+      '1172',
+      '1173',
+      '1181',
+      '1182',
+      '1183',
+      '1184',
+    ]) {
+      expect(
+        scenario.scenes.some((scene) => scene.id === id),
+        id,
+      ).toBe(false);
+    }
     expect(
       scenario.scenes
         .filter((scene) => scene.end === 'bad')
@@ -345,6 +317,16 @@ describe('新・天の神々たち', () => {
     }
   });
 
+  it('keeps library counts in sync with the scenario', () => {
+    const entries = JSON.parse(
+      readFileSync(new URL('../../../scenarios/index.json', import.meta.url), 'utf8'),
+    ) as { id: string; scenes: number; results: number }[];
+    expect(entries.find((entry) => entry.id === 'gods')).toMatchObject({
+      scenes: scenario.scenes.length,
+      results: scenario.results.length,
+    });
+  });
+
   it('lets either mountain route solve the mural and revisit without repeating rewards', () => {
     for (const [scene, exit] of [
       ['260', '岩棚を抜けた'],
@@ -358,7 +340,7 @@ describe('新・天の神々たち', () => {
       const puzzle = engine.view(step.state, step.global);
       expect(puzzle.markdown).toContain('offering-mural.webp');
       expect(puzzle.markdown).toContain(
-        '1. 陽の御子が天地の美を見つめる\n2. 天の庭を造りし者\n3. 博学の王\n4. そして天地の美',
+        '1. 陽の御子が天地の美を見つめる\n2. 天の庭を造りし者\n3. 博学の王\n4. 嗚呼、天地の美',
       );
       expect(puzzle.markdown).toContain('酒の神より始め');
       expect(puzzle.markdown).toContain('供物の真上');
@@ -380,26 +362,14 @@ describe('新・天の神々たち', () => {
       expect(engine.view(step.state, step.global).choices.some((c) => c.kind === 'answer')).toBe(
         false,
       );
+      expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
+        '壁画を調べ直す',
+      );
       expect(step.state.stars).toEqual(stars);
     }
   });
 
-  it('keeps old mural scenes playable without restoring the removed record', () => {
-    for (const flags of [[], ['f94']]) {
-      for (const scene of ['311', '312']) {
-        const { engine, step: initial } = setup(scene, flags);
-        const view = engine.view(initial.state, initial.global);
-        expect(view.markdown).not.toContain('赤ら顔の博学の王');
-        let step = scene === '312' ? choose(engine, initial, '壁画の前に戻る') : initial;
-        if (flags.length === 0 && step.state.scene === '311') {
-          step = choose(engine, step, '壁画を調べ直す');
-        }
-        expect(step.state.scene).toBe(flags.length === 0 ? '310' : '311');
-        step = choose(engine, step, 'ユイターの石像へ戻る');
-        expect(step.state.scene).toBe('280');
-      }
-    }
-
+  it('does not repeat shrine rewards when solving the mural again', () => {
     const { engine, step: oldSolved } = setup('310', ['f94']);
     const stars = [...oldSolved.state.stars];
     const solvedAgain = choose(engine, oldSolved, '', '3124');
@@ -592,7 +562,7 @@ describe('新・天の神々たち', () => {
     expect(step.global.results.gods).toEqual(results);
   });
 
-  it('keeps an already opened bridge usable for a saved game', () => {
+  it('keeps an already opened bridge usable', () => {
     for (const flags of [
       ['f40', 'f48'],
       ['f40', 'f48', 'f80'],
@@ -600,9 +570,6 @@ describe('新・天の神々たち', () => {
       const { engine, step } = setup('600', flags);
       expect(choose(engine, step, '東の架け橋').state.scene).toBe('800');
     }
-    const previousGate = setup('412', ['f94']);
-    expect(previousGate.step.state.flags).toContain('f30');
-    expect(choose(previousGate.engine, previousGate.step, '門をくぐる').state.scene).toBe('450');
   });
 
   it('removes the old bridge routes while keeping the keeper’s room and mirror', () => {
@@ -637,7 +604,7 @@ describe('新・天の神々たち', () => {
     expect(engine.view(step.state, step.global).markdown).toContain('魚には影を見せよ');
   });
 
-  it('removes the ridge puzzle while retaining statues and exits for old saves', () => {
+  it('removes the ridge puzzle while retaining statues and the exit', () => {
     const { engine, step: initial } = setup('270');
     const view = engine.view(initial.state, initial.global);
     expect(view.choices.map((c) => c.label)).toContain('先へ進む');
@@ -646,12 +613,6 @@ describe('新・天の神々たち', () => {
     expect(choose(engine, initial, '日輪を戴いた石像を調べる').state.scene).toBe('271');
     expect(choose(engine, initial, '薔薇を手にした石像を調べる').state.scene).toBe('272');
     expect(choose(engine, initial, '先へ進む').state.scene).toBe('275');
-    for (const scene of ['300', '301', '302']) {
-      const saved = setup(scene, ['f90']);
-      expect(saved.step.state.flags).toContain('f90');
-      expect(choose(saved.engine, saved.step, '尾根に戻る').state.scene).toBe('270');
-    }
-
     let step = setup('902', ['f90']).step;
     step = choose(engine, step, '', 'wrong');
     step = choose(engine, step, 'もう一度弾く');
@@ -817,9 +778,13 @@ describe('新・天の神々たち', () => {
     const { engine, step: initial } = setup('100', ['f01', 'f02', 'f08']);
     let step = choose(engine, initial, '酒場');
     expect(step.state.scene).toBe('112');
-    expect(engine.view(step.state, step.global).markdown).toContain('人形まで巫女に渡した');
+    expect(engine.view(step.state, step.global).markdown).toContain('村で聞いた話を');
     step = choose(engine, step, '聞いた話を整理する');
     expect(step.state.scene).toBe('113');
+    const clues = engine.view(step.state, step.global).markdown;
+    expect(clues).toContain('人形まで神に捧げた');
+    expect(clues).toContain('真新しい白い家');
+    expect(clues).not.toContain('巫女');
 
     const answerChoice = engine
       .view(step.state, step.global)

@@ -110,11 +110,14 @@ describe('gods feature demonstrations', () => {
     expect(hint.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('allows an old ridge puzzle save to return to the ridge', () => {
-    renderGods('300');
+  it('lets the player inspect a statue and return to the ridge', () => {
+    renderGods('270');
     expect(screen.queryByLabelText('移動する番号')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /日輪を戴いた石像を調べる/ }));
+    expect(screen.getByText(/フェリス。太陽の神にして/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /尾根に戻る/ }));
-    expect(screen.getByRole('button', { name: /日輪を戴いた石像を調べる/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /薔薇を手にした石像を調べる/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /日輪を戴いた石像を調べる/ })).toBeNull();
   });
 
   it('allows retrying the mural puzzle after a wrong answer', () => {
