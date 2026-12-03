@@ -131,6 +131,19 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByText(/神々の証を受けたようだ/)).toBeTruthy();
   });
 
+  it('lets the player read and perform the harp melody without audio', () => {
+    renderGods('932');
+    expect(screen.getByText(/メモの端にある/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '138465' } });
+    fireEvent.click(screen.getByRole('button', { name: '回答する' }));
+    expect(screen.getByText(/調べが、乱れた/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '敵の攻撃' }));
+    fireEvent.click(screen.getByRole('button', { name: /もう一度弾く/ }));
+    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '1338346455' } });
+    fireEvent.click(screen.getByRole('button', { name: '回答する' }));
+    expect(screen.getByText(/なんと素晴らしい音色/)).toBeTruthy();
+  });
+
   it('shows two eight-sided dice and the fortune choices', () => {
     renderGods('753');
     expect(screen.getByText(/二つの目の合計/)).toBeTruthy();

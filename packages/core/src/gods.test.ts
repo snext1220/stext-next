@@ -1177,8 +1177,7 @@ describe('新・天の神々たち', () => {
     expect(step.state.flags).toEqual(expect.arrayContaining(['f48', 'f52', 'f47']));
     expect(step.state.flags).not.toContain('f85');
     expect(step.global.results.gods).toEqual(expect.arrayContaining(['r44', 'r45', 'r23']));
-    step = follow(engine, step, ['広間へ戻る', '東の架け橋', '東屋へ向かう', '竪琴を構える']);
-    step = choose(engine, step, '', '452');
+    step = follow(engine, step, ['広間へ戻る', '東の架け橋', '東屋へ向かう', '竪琴を受け取る']);
     step = choose(engine, step, 'ビヌスの話を聞く');
     expect(engine.view(step.state, step.global).markdown).toContain(
       'さっき、フェリスがこれを持ってきた',
@@ -1188,7 +1187,7 @@ describe('新・天の神々たち', () => {
     expect(step.state.scene).toBe('916');
     expect(step.state.flags).toContain('f55');
     step = follow(engine, step, ['庭園へ戻る', 'ユイターの声がした断崖', '竪琴を構える']);
-    step = choose(engine, step, '', '138465');
+    step = choose(engine, step, '', '1338346455');
     step = follow(engine, step, [
       'なぜすぐに取り返そうとしなかったのか',
       'はい',
@@ -1708,26 +1707,79 @@ describe('新・天の神々たち', () => {
     expect(engine.view(step.state, step.global).markdown).toContain('またそなたか');
   });
 
-  it('gives progressive hints for both harp puzzles', () => {
-    const { engine, step: initial } = setup('902', ['f20', 'f21', 'f22', 'f23', 'f24', 'f25']);
-    let step = choose(engine, initial, '', '4852');
-    expect(step.state.scene).toBe('904');
-    step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('人の子の弦は弾かない');
-    step = choose(engine, step, '', '8524');
-    expect(step.state.scene).toBe('904');
-    step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('山道で読んだ石像の碑文');
-    for (let i = 0; i < 2; i++) {
-      step = follow(engine, choose(engine, step, '', '8524'), ['もう一度弾く']);
+  it('derives a unique song order and performance from the written clues', () => {
+    const memo = scenario.scenes.find((scene) => scene.id === '912');
+    const performance = scenario.scenes.find((scene) => scene.id === '932');
+    const fairCopy = scenario.scenes.find((scene) => scene.id === '916');
+    if (!memo || !performance || !fairCopy) throw new Error('竪琴のシーンがありません');
+
+    const entries = [...memo.text.matchAll(/^\| (\d) \| (.+) \| ([一二返]) \|$/gm)];
+    expect(entries).toHaveLength(6);
+    const cues = new Map(entries.map(([, id, verse, cue]) => [Number(id), { verse, cue }]));
+    for (const { verse, cue } of cues.values()) {
+      expect(fairCopy.text).toContain(`> ${verse} （${cue}）`);
+      expect(performance.text.split(`> ${verse} （${cue}）`)).toHaveLength(3);
     }
-    expect(step.state.params.p03).toBe(4);
-    step = choose(engine, step, '', '452');
+
+    function permutations(values: number[]): number[][] {
+      if (values.length === 0) return [[]];
+      return values.flatMap((value, i) =>
+        permutations(values.filter((_, j) => i !== j)).map((rest) => [value, ...rest]),
+      );
+    }
+
+    const orders = permutations([1, 2, 3, 4, 5, 6]);
+    expect(orders).toHaveLength(720);
+    const solutions = orders.filter((order) => {
+      const position = (id: number) => order.indexOf(id);
+      return (
+        position(4) === 5 &&
+        position(1) + 1 === position(4) &&
+        position(6) + 1 === position(2) &&
+        position(3) < position(6) &&
+        position(5) > position(2)
+      );
+    });
+    expect(solutions).toEqual([[3, 6, 2, 5, 1, 4]]);
+
+    const strings = new Map([
+      [1, '6'],
+      [2, '8'],
+      [3, '1'],
+      [4, '5'],
+      [5, '4'],
+      [6, '3'],
+    ]);
+    const order = solutions[0]!;
+    const notes = order
+      .map((id, index) => {
+        const note = strings.get(id);
+        const cue = cues.get(id)?.cue;
+        if (!note || !cue) throw new Error(`メモ ${id} の演奏情報がありません`);
+        if (cue === '一') return note;
+        if (cue === '二') return note + note;
+        const previous = strings.get(order[index - 1]!);
+        if (!previous) throw new Error('返し音の前の行がありません');
+        return note + previous;
+      })
+      .join('');
+    expect(notes).toBe('1338346455');
+    const { engine, step } = setup('932', ['f53']);
+    expect(choose(engine, step, '', notes).state.scene).toBe('940');
+  });
+
+  it('entrusts the harp without a practice puzzle and gives progressive hints', () => {
+    const { engine, step: initial } = setup('900', ['f20', 'f21', 'f22', 'f23', 'f24', 'f25']);
+    let step = choose(engine, initial, '竪琴を受け取る');
     expect(step.state.scene).toBe('906');
+    expect(step.state.items).toContain('i07');
+    expect(step.state.flags).toContain('f53');
+    expect(step.global.results.gods ?? []).not.toContain('r25');
     step = follow(engine, step, ['ビヌスの話を聞く', 'メモを並べてみる']);
     expect(step.state.scene).toBe('912');
     const beforeSort = engine.view(step.state, step.global).markdown;
     expect(beforeSort).toContain('女神の微笑みで結ぶ');
+    expect(beforeSort).toContain('直前の詩の行の弦');
     expect(beforeSort).not.toContain('誰を詠んでいるのか');
     expect(beforeSort).not.toContain('362514');
     step = choose(engine, step, '', '123456');
@@ -1749,54 +1801,66 @@ describe('新・天の神々たち', () => {
     const beforePerformance = engine.view(step.state, step.global).markdown;
     expect(beforePerformance).toContain('清書のとおり');
     expect(beforePerformance).not.toContain('人の子も詠まれている');
-    expect(beforePerformance).not.toContain('138465');
-    step = choose(engine, step, '', '138456');
+    expect(beforePerformance).not.toContain('1338346455');
+    expect(beforePerformance).toContain('ユイターの嵐が襲い掛かってくる');
+    step = choose(engine, step, '', '138465');
     expect(step.state.scene).toBe('934');
+    expect(engine.view(step.state, step.global).markdown).toContain('「敵の攻撃」を1回押す');
     step = choose(engine, step, 'もう一度弾く');
     expect(engine.view(step.state, step.global).markdown).toContain('人の子も詠まれている');
-    step = choose(engine, step, '', '138456');
+    step = choose(engine, step, '', '138465');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('紋章に結びつける');
+    expect(engine.view(step.state, step.global).markdown).toContain(
+      '直前に鳴った最後の音だけで判断しない',
+    );
     expect(engine.view(step.state, step.global).markdown).not.toContain('ノーネーム');
-    step = choose(engine, step, '', '138456');
+    step = choose(engine, step, '', '138465');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
     expect(engine.view(step.state, step.global).markdown).toContain('ノーネーム');
-    step = choose(engine, step, '', '138456');
+    step = choose(engine, step, '', '138465');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('138465');
-    expect(step.state.params).toMatchObject({ p03: 4, p05: 4, p07: 3 });
-    step = choose(engine, step, '', '138465');
+    expect(engine.view(step.state, step.global).markdown).toContain('1338346455');
+    expect(step.state.params).toMatchObject({ p05: 4, p07: 3 });
+    expect(step.global.results.gods ?? []).not.toContain('r25');
+    step = choose(engine, step, '', '1338346455');
     expect(step.state.scene).toBe('940');
+    expect(step.global.results.gods).toContain('r25');
   });
 
-  it('resumes old harp saves without mixing practice and performance failures', () => {
-    for (const scene of ['902', '904', '932', '934']) {
-      const { engine, step: saved } = setup('600');
-      saved.state.scene = scene;
-      saved.state.params.p03 = 4;
-      const before = structuredClone(saved.state);
-      const view = engine.view(saved.state, saved.global);
-      expect(saved.state).toEqual(before);
-      if (scene === '902') {
-        expect(view.markdown).toContain('人の子の弦は弾かない');
-      } else if (scene === '904') {
-        const practice = choose(engine, saved, 'もう一度弾く');
-        expect(practice.state.params.p03).toBe(4);
-        expect(engine.view(practice.state, practice.global).markdown).toContain(
-          '人の子の弦は弾かない',
-        );
-      } else {
-        const performance = scene === '932' ? saved : choose(engine, saved, 'もう一度弾く');
-        expect(engine.view(performance.state, performance.global).markdown).not.toContain('138465');
-        const failed = choose(engine, performance, '', '138456');
-        expect(failed.state.params).toMatchObject({ p03: 4, p05: 1 });
-        const retry = choose(engine, failed, 'もう一度弾く');
-        expect(engine.view(retry.state, retry.global).markdown).toContain('人の子も詠まれている');
-      }
-    }
+  it('resumes the current performance after a failure without repeating its effects', () => {
+    const { engine, step } = setup('932', ['f53']);
+    const failed = choose(engine, step, '', '138465');
+    const saved = structuredClone(failed);
+    const before = structuredClone(saved);
+    expect(saved.state.params.p05).toBe(1);
+    expect(engine.view(saved.state, saved.global).markdown).toContain('ユイターの嵐');
+    expect(saved).toEqual(before);
+    const retry = choose(engine, saved, 'もう一度弾く');
+    expect(retry.state.params.p05).toBe(1);
+    expect(engine.view(retry.state, retry.global).markdown).toContain('人の子も詠まれている');
+    const success = choose(engine, retry, '', '1338346455');
+    expect(success.global.results.gods).toContain('r25');
+    const completed = structuredClone(success);
+    engine.view(completed.state, completed.global);
+    expect((completed.global.results.gods ?? []).filter((id) => id === 'r25')).toHaveLength(1);
+
+    failed.state.chara.hp = 3;
+    failed.state.chara.int = 8;
+    const enemy = engine.view(failed.state, failed.global).enemies[0];
+    if (!enemy?.attack || !enemy.func) throw new Error('Missing storm attack');
+    receiveAttack(
+      engine.effectContext(failed.state, failed.global, []),
+      enemy.attack,
+      enemy.func,
+      [3, 4],
+    );
+    expect(failed.state.chara.hp).toBe(0);
+    const ending = choose(engine, failed, 'HPがゼロになった');
+    expect(ending.state.isEnded).toBe(true);
+    expect(ending.global.results.gods).toContain('r38');
   });
 
   it('only recalls inscriptions the player read in the performance hints', () => {
@@ -1809,6 +1873,7 @@ describe('新・天の神々たち', () => {
 
   it('lets the player leave the memo sorting and finish the song with or without it', () => {
     const { engine, step: initial } = setup('908', ['f53']);
+    expect(choose(engine, initial, '庭園へ戻る').state.scene).toBe('600');
     let step = choose(engine, initial, 'メモを並べてみる');
     expect(step.state.scene).toBe('912');
     step = choose(engine, step, '', '654321');
@@ -1838,13 +1903,15 @@ describe('新・天の神々たち', () => {
     expect(unsortedText).toContain('順番はまだ解けていない');
     expect(unsortedText).toContain('女神の微笑み');
     expect(unsortedText).toContain('子を呑む父を逃れて育ち');
-    const success = choose(unsorted.engine, unsorted.step, '', '138465');
+    expect(unsortedText).toContain('二つの行で弾く番号は');
+    const success = choose(unsorted.engine, unsorted.step, '', '1338346455');
     expect(success.state.scene).toBe('940');
 
     const sorted = setup('932', ['f53', 'f55']);
     const sortedText = sorted.engine.view(sorted.step.state, sorted.step.global).markdown;
     expect(sortedText).toContain('清書のとおり');
     expect(sortedText).not.toContain('順番はまだ解けていない');
+    expect(choose(sorted.engine, sorted.step, '', '1338346455').state.scene).toBe('940');
   });
 
   it('describes gods according to the statues the player actually examined', () => {
@@ -1866,11 +1933,6 @@ describe('新・天の神々たち', () => {
     expect(yuiter.engine.view(yuiter.step.state, yuiter.step.global).markdown).toContain(
       '石像よりも',
     );
-    const practice = setup('902');
-    practice.step.state.params.p03 = 2;
-    const practiceText = practice.engine.view(practice.step.state, practice.step.global).markdown;
-    expect(practiceText).not.toContain('山道で読んだ石像の碑文');
-    expect(practiceText).not.toContain('${');
   });
 
   it('avoids recalling people or words that may not have been encountered', () => {
