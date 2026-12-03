@@ -48,7 +48,7 @@ describe('新・天の神々たち', () => {
       ['1024', 'evil.m4a', 'group'],
       ['1030', 'ending.mp3', 'scene'],
       ['1032', 'ending.mp3', 'group'],
-      ['1100', 'heaven.m4a', 'group'],
+      ['828', 'heaven.m4a', 'group'],
       ['9100', 'village.m4a', 'main'],
       ['1070', 'ending.mp3', 'ending'],
       ['939', 'bad.m4a', 'ending'],
@@ -242,7 +242,6 @@ describe('新・天の神々たち', () => {
       '510': 'celestial-garden.webp',
       '664': 'flame-seed.webp',
       '722': 'red-fruit.webp',
-      '1131': 'magic-spring.webp',
       '940': 'anna-yuiter.webp',
       '1024': 'final-battle.webp',
       '1052': 'village-epilogue.webp',
@@ -566,41 +565,16 @@ describe('新・天の神々たち', () => {
     expect(engine.view(bridge.state, bridge.global).markdown).toContain('真新しい鋼の釘');
   });
 
-  it('removes the old bridge routes while keeping the keeper’s room and mirror', () => {
+  it('removes the old bridge routes and the mirror room', () => {
     const { engine, step: initial } = setup('600', ['f40']);
-    let step = follow(engine, initial, ['東の架け橋', '橋のたもとを調べる']);
+    const bridge = choose(engine, initial, '東の架け橋');
+    expect(engine.view(bridge.state, bridge.global).choices.map((c) => c.label)).not.toContain(
+      '橋のたもとを調べる',
+    );
+    const repaired = setup('600', ['f40', 'f48']);
     expect(
-      engine.view(step.state, step.global).choices.map((choice) => choice.label),
-    ).not.toContain('橋の仕掛けを調べる');
-    step = choose(engine, step, '控え室に入る');
-    const options = engine.view(step.state, step.global).choices.map((choice) => choice.label);
-    expect(options).not.toContain('窓辺の装置を調べる');
-    expect(options).not.toContain('開いた保管室を調べる');
-    step = follow(engine, step, ['帳面を調べる', '控え室を見回す', '布の下を見る', '鏡を借りる']);
-    expect(step.state.flags).toContain('f85');
-    expect(step.state.flags).not.toContain('f48');
-    expect(scenario.results.find((result) => result.id === 'r55')?.name).toBe('梢の果て');
-  });
-
-  it('lets the player read and combine optional clues about the spring', () => {
-    const { engine, step: initial } = setup('1101');
-    expect(scenario.flags.find((flag) => flag.id === 'f82')?.text).toBe(
-      '橋守の石板から魚の習性を知った',
-    );
-    let step = follow(engine, initial, ['石板を読む', '控え室を見回す']);
-    expect(step.state.flags).toContain('f82');
-    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
-      '手掛かりを整理する',
-    );
-    step = choose(engine, step, '帳面を調べる');
-    expect(engine.view(step.state, step.global).markdown).toContain('魚には影を見せよ');
-    step = follow(engine, step, ['控え室を見回す', '手掛かりを整理する']);
-    const summary = engine.view(step.state, step.global).markdown;
-    expect(summary).toContain('魚が光を追い');
-    expect(summary).toContain('石板には、光と影に対する魚の習性');
-    expect(summary).not.toContain('重りと留め具');
-    step = engine.enterScene(step.state, step.global, '1130');
-    expect(engine.view(step.state, step.global).markdown).toContain('魚には影を見せよ');
+      repaired.engine.view(repaired.step.state, repaired.step.global).choices.map((c) => c.label),
+    ).not.toContain('橋のたもとを調べる');
   });
 
   it('removes the ridge puzzle while retaining statues and the exit', () => {
@@ -612,34 +586,6 @@ describe('新・天の神々たち', () => {
     expect(choose(engine, initial, '日輪を戴いた石像を調べる').state.scene).toBe('271');
     expect(choose(engine, initial, '薔薇を手にした石像を調べる').state.scene).toBe('272');
     expect(choose(engine, initial, '先へ進む').state.scene).toBe('275');
-  });
-
-  it('uses the smith’s counted fasteners on the mirror without repeated gifts', () => {
-    const { engine, step: initial } = setup('635', ['f42']);
-    let step = choose(engine, initial, '工房の小道具について尋ねる');
-    expect(step.state.params.pi13).toBe(2);
-    step = follow(engine, step, ['広間へ戻る', '鍛冶の神ペトスの工房']);
-    expect(engine.view(step.state, step.global).choices.map((c) => c.label)).not.toContain(
-      '工房の小道具について尋ねる',
-    );
-    step.state.flags.push('f85');
-    step = engine.enterScene(step.state, step.global, '1130');
-    step = choose(engine, step, '留め具で東側の鏡を支える');
-    expect(step.state.params.pi13).toBe(1);
-    step = follow(engine, step, ['鏡の向きを選ぶ', '鏡の表を東（日の方）に向ける']);
-    expect(step.state.scene).toBe('1134');
-  });
-
-  it('consumes fasteners from inventory without blocking mirror play', () => {
-    const { engine, step: initial } = setup('750', ['f83', 'f85']);
-    const used = engine.useItem(initial.state, initial.global, 'i13');
-    const usedAgain = engine.useItem(used.state, used.global, 'i13');
-    expect(usedAgain.state.params.pi13).toBe(0);
-    expect(usedAgain.state.items).not.toContain('i13');
-    const mirror = engine.enterScene(usedAgain.state, usedAgain.global, '1130');
-    expect(engine.view(mirror.state, mirror.global).choices.map((c) => c.label)).toContain(
-      '東側の留め金に掛ける',
-    );
   });
 
   it('allows avoiding the guardian and taking its item drop only after combat', () => {
@@ -809,32 +755,146 @@ describe('新・天の神々たち', () => {
     expect(engine.view(misplacedWine.state, misplacedWine.global).bgm).toBe('bad.m4a');
   });
 
-  it('rewards reading the fish and uses dice to resolve a poor maneuver', () => {
-    const countEvades = (label: string) => {
-      let evades = 0;
-      for (let roll = 0; roll < 6; roll++) {
-        const run = setup('822', [], () => roll / 6);
-        if (choose(run.engine, run.step, label).state.scene === '824') evades++;
-      }
-      return evades;
-    };
-    expect(countEvades('魚影の反対へ、瓶を左に動かす')).toBe(5);
-    expect(countEvades('魚影へ、瓶を右に引き寄せる')).toBe(2);
+  it('lets the player hear the three fish and deduce their unique identities', () => {
+    const { engine, step: initial } = setup('820');
+    let step = initial;
+    for (const [label, speech] of [
+      ['岩の近くの魚に話しかける', '儂は普通の魚ではないんじゃよ'],
+      ['水草の間の魚に話しかける', '僕は神ではないよ'],
+      ['泉の底の魚に話しかける', '私は悪魔ではありませんよ'],
+    ]) {
+      step = choose(engine, step, label!);
+      expect(engine.view(step.state, step.global).markdown).toContain(speech);
+      step = choose(engine, step, 'ほかの魚の話も聞く');
+    }
 
-    const run = setup('820');
-    const step = follow(run.engine, run.step, [
-      '瓶を沈める',
-      '魚影の反対へ、瓶を左に動かす',
-      '次の魚に備える',
-      '魚影の反対へ、瓶を上に引く',
-      '次の魚に備える',
-      '魚影の反対へ、瓶を右に動かす',
-      '次の魚に備える',
-      '瓶を泉から引き上げる',
-    ]);
-    expect(step.state.scene).toBe('830');
+    const roles = ['god', 'normal', 'devil'] as const;
+    const solutions = roles.flatMap((first) =>
+      roles.flatMap((second) =>
+        roles.flatMap((third) => {
+          if (new Set([first, second, third]).size !== 3) return [];
+          const statements = [first !== 'normal', second !== 'god', third !== 'devil'];
+          const matches = [first, second, third].every(
+            (role, i) => role === 'normal' || statements[i] === (role === 'god'),
+          );
+          return matches ? [[first, second, third]] : [];
+        }),
+      ),
+    );
+    expect(solutions).toEqual([['god', 'normal', 'devil']]);
+    expect(step.state.chara.free1).toBe(2);
+  });
+
+  it.each([
+    ['岩の近くの魚に話しかける', 4, '神の魚'],
+    ['水草の間の魚に話しかける', 3, '普通の魚'],
+  ])('preserves the fish’s shine through delivery: %s', (label, shine, fish) => {
+    const { engine, step: initial } = setup('820');
+    let step = follow(engine, initial, [label, 'この魚のそばに瓶を浸す']);
+    expect(engine.view(step.state, step.global).markdown).toContain(fish);
+    step = choose(engine, step, '黄金の酒を引き上げる');
     expect(step.state.chara.free1).toBe(1);
+    expect(step.state.items).toContain('i06');
+    expect(step.state.chara.free3).toBe(shine);
     expect(step.global.results.gods).toContain('r21');
+    step = follow(engine, step, ['東屋へ戻る', 'デュオンのもとへ急ぐ']);
+    expect(step.state.chara.free3).toBe(shine);
+    expect(engine.view(step.state, step.global).markdown).toContain(`いまの耀きは${shine}だ`);
+    const saved = structuredClone(step);
+    const road = choose(engine, saved, '駆け出す');
+    const safe = choose(engine, road, '回廊を回る');
+    expect(choose(engine, safe, '扉を開ける').state.scene).toBe(shine === 4 ? '870' : '862');
+
+    for (let die = 1; die <= 6; die++) {
+      const shortcut = choose(engine, structuredClone(road), '中庭を突っ切る');
+      const delay = engine
+        .view(shortcut.state, shortcut.global)
+        .enemies.find((e) => e.id === 'm35');
+      if (!delay?.attack || !delay.func) throw new Error('Missing delay attack');
+      receiveAttack(
+        engine.effectContext(shortcut.state, shortcut.global, []),
+        delay.attack,
+        delay.func,
+        [die, 1],
+      );
+      const door = choose(engine, shortcut, '中庭を抜けた');
+      const result = choose(engine, door, '扉を開ける');
+      expect(result.state.scene, `shine ${shine}, die ${die}`).toBe(
+        shine - 2 - Math.max(0, die - 4) >= 1 ? '870' : '862',
+      );
+    }
+  });
+
+  it('recovers the stolen bottle and can retry the same fish or choose another', () => {
+    const { engine, step: initial } = setup('820');
+    let step = follow(engine, initial, ['泉の底の魚に話しかける', 'この魚のそばに瓶を浸す']);
+    expect(step.state.scene).toBe('828');
+    expect(engine.view(step.state, step.global).enemies[0]?.id).toBe('m36');
+    const saved = structuredClone(step);
+    step = choose(engine, saved, '瓶を取り返した');
+    expect(step.state.chara.free1).toBe(2);
+    expect(step.state.items).not.toContain('i06');
+    step = follow(engine, step, ['泉の底の魚に話しかける', 'この魚のそばに瓶を浸す']);
+    expect(step.state.scene).toBe('828');
+    step = follow(engine, step, [
+      '瓶を取り返した',
+      '岩の近くの魚に話しかける',
+      'この魚のそばに瓶を浸す',
+      '黄金の酒を引き上げる',
+    ]);
+    expect(step.state.chara.free1).toBe(1);
+    expect(step.state.items.filter((item) => item === 'i06')).toHaveLength(1);
+    expect((step.global.results.gods ?? []).filter((id) => id === 'r21')).toHaveLength(1);
+  });
+
+  it('retries after weak wine expires without duplicating wine or achievements', () => {
+    const { engine, step: initial } = setup('820');
+    let step = follow(engine, initial, [
+      '水草の間の魚に話しかける',
+      'この魚のそばに瓶を浸す',
+      '黄金の酒を引き上げる',
+      '東屋へ戻る',
+      'デュオンのもとへ急ぐ',
+      '駆け出す',
+      '回廊を回る',
+      '扉を開ける',
+    ]);
+    expect(step.state.scene).toBe('862');
+    expect(step.state.chara.free1).toBe(2);
+    expect(step.state.items).not.toContain('i06');
+    const saved = structuredClone(step);
+    step = follow(engine, saved, [
+      '泉へ戻る',
+      '岩の近くの魚に話しかける',
+      'この魚のそばに瓶を浸す',
+      '黄金の酒を引き上げる',
+    ]);
+    expect(step.state.chara.free1).toBe(1);
+    expect(step.state.chara.free3).toBe(4);
+    expect(step.state.items.filter((item) => item === 'i06')).toHaveLength(1);
+    expect((step.global.results.gods ?? []).filter((id) => id === 'r21')).toHaveLength(1);
+  });
+
+  it('cannot immerse a bottle without wine and sends a defeated player to the bad ending', () => {
+    const withoutWine = setup('820');
+    withoutWine.step.state.chara.free1 = 0;
+    for (const label of [
+      '岩の近くの魚に話しかける',
+      '水草の間の魚に話しかける',
+      '泉の底の魚に話しかける',
+    ]) {
+      const fish = choose(withoutWine.engine, withoutWine.step, label);
+      expect(
+        withoutWine.engine.view(fish.state, fish.global).choices.map((c) => c.label),
+      ).not.toContain('この魚のそばに瓶を浸す');
+    }
+
+    const battle = setup('828');
+    battle.step.state.chara.hp = 0;
+    const choices = battle.engine.view(battle.step.state, battle.step.global).choices;
+    expect(choices.map((choice) => choice.label)).not.toContain('瓶を取り返した');
+    const ending = choose(battle.engine, battle.step, 'HPが0以下になった');
+    expect(ending.state.isEnded).toBe(true);
   });
 
   it('makes bottle damage more likely on the exposed mountain route', () => {
@@ -1140,32 +1200,17 @@ describe('新・天の神々たち', () => {
     expect(choices).not.toContain('回廊を抜けた');
   });
 
-  it('opens the repaired bridge and uses the mirror through to the ending', () => {
+  it('opens the repaired bridge and takes the god fish’s wine through to the ending', () => {
     const { engine, step: initial } = setup('600', ['f40', 'f41', 'f42', 'f43', 'f45', 'f47']);
-    let step = follow(engine, initial, [
-      '東の架け橋',
-      '橋のたもとを調べる',
-      '控え室に入る',
-      '帳面を調べる',
-      '控え室を見回す',
-      '布の下を見る',
-      '鏡を借りる',
-      '控え室を見回す',
-      '橋のたもとへ戻る',
-      '広間へ戻る',
-      '鍛冶の神ペトスの工房',
-      '橋のたもとへ向かう',
-    ]);
+    let step = follow(engine, initial, ['鍛冶の神ペトスの工房', '橋のたもとへ向かう']);
     step = choose(engine, step, '', 'DCBA');
     step = follow(engine, step, [
       '東の岸へ渡る',
       '東屋へ向かう',
       '泉へ向かう',
-      '控え室で読んだ方法を試す',
-      '東側の留め金に掛ける',
-      '鏡の表を東（日の方）に向ける',
-      '静かに瓶を沈める',
-      '黄金の酒を確かめる',
+      '岩の近くの魚に話しかける',
+      'この魚のそばに瓶を浸す',
+      '黄金の酒を引き上げる',
       '東屋へ戻る',
       'デュオンのもとへ急ぐ',
       '駆け出す',
@@ -1175,19 +1220,18 @@ describe('新・天の神々たち', () => {
     ]);
     expect(step.state.scene).toBe('876');
     expect(step.state.flags).toEqual(expect.arrayContaining(['f48', 'f52', 'f47']));
-    expect(step.state.flags).not.toContain('f85');
-    expect(step.global.results.gods).toEqual(expect.arrayContaining(['r44', 'r45', 'r23']));
+    expect(step.global.results.gods).toEqual(expect.arrayContaining(['r44', 'r23']));
     step = follow(engine, step, ['広間へ戻る', '東の架け橋', '東屋へ向かう', '竪琴を受け取る']);
     step = choose(engine, step, 'ビヌスの話を聞く');
     expect(engine.view(step.state, step.global).markdown).toContain(
       'さっき、フェリスがこれを持ってきた',
     );
     step = choose(engine, step, 'メモを並べてみる');
-    step = choose(engine, step, '', '362514');
+    step = choose(engine, step, '', 'CFBEAD');
     expect(step.state.scene).toBe('916');
     expect(step.state.flags).toContain('f55');
     step = follow(engine, step, ['庭園へ戻る', 'ユイターの声がした断崖', '竪琴を構える']);
-    step = choose(engine, step, '', '1338346455');
+    step = choose(engine, step, '', '138413865');
     step = follow(engine, step, [
       'なぜすぐに取り返そうとしなかったのか',
       'はい',
@@ -1636,47 +1680,6 @@ describe('新・天の神々たち', () => {
     expect(countEscapes('734', '枝の裏側にぶら下がって、手繰って進む', 7)).toBe(2);
   });
 
-  it('lets the player borrow the mirror again after returning it', () => {
-    const { engine, step: initial } = setup('820', ['f40', 'f48', 'f83']);
-    const step = follow(engine, initial, [
-      '橋守の控え室へ鏡を借りに戻る',
-      '布の下を見る',
-      '鏡を借りる',
-      '控え室を見回す',
-      '橋のたもとへ戻る',
-      '広間へ戻る',
-      '東の架け橋',
-      '東屋へ向かう',
-      '泉へ向かう',
-      '控え室で読んだ方法を試す',
-      '東側の留め金に掛ける',
-      '鏡の表を東（日の方）に向ける',
-      '静かに瓶を沈める',
-      '黄金の酒を確かめる',
-    ]);
-    expect(step.state.scene).toBe('830');
-    expect(step.state.flags).not.toContain('f85');
-    expect(step.state.items).toContain('i06');
-  });
-
-  it('lets the player discover both mirror errors and retry without losing the wine', () => {
-    const { engine, step: initial } = setup('1130', ['f83', 'f85']);
-    const step = follow(engine, initial, [
-      '西側の留め金に掛ける',
-      '鏡の表を東（日の方）に向ける',
-      '掛ける場所を選び直す',
-      '東側の留め金に掛ける',
-      '鏡の表を西（泉の方）に向ける',
-      '鏡の向きを変える',
-      '鏡の表を東（日の方）に向ける',
-      '静かに瓶を沈める',
-      '黄金の酒を確かめる',
-    ]);
-    expect(step.state.scene).toBe('830');
-    expect(step.state.chara.free1).toBe(1);
-    expect(step.global.results.gods).toContain('r45');
-  });
-
   it('changes the gods’ reactions when the player returns', () => {
     const { engine, step: initial } = setup('600');
     let step = choose(engine, initial, '鍛冶の神ペトスの工房');
@@ -1713,57 +1716,59 @@ describe('新・天の神々たち', () => {
     const fairCopy = scenario.scenes.find((scene) => scene.id === '916');
     if (!memo || !performance || !fairCopy) throw new Error('竪琴のシーンがありません');
 
-    const entries = [...memo.text.matchAll(/^\| (\d) \| (.+) \| ([一二返]) \|$/gm)];
+    const entries = [...memo.text.matchAll(/^\| ([A-F]) \| (.+) \|$/gm)];
     expect(entries).toHaveLength(6);
-    const cues = new Map(entries.map(([, id, verse, cue]) => [Number(id), { verse, cue }]));
-    for (const { verse, cue } of cues.values()) {
-      expect(fairCopy.text).toContain(`> ${verse} （${cue}）`);
-      expect(performance.text.split(`> ${verse} （${cue}）`)).toHaveLength(3);
+    const memos = new Map<string, string>();
+    for (const entry of entries) {
+      const id = entry[1];
+      const text = entry[2];
+      if (id === undefined || text === undefined) throw new Error('メモの形式が不正です');
+      memos.set(id, text);
+    }
+    expect(memos.get('A')).toMatch(/^2\. 子を呑む父/);
+    expect(memos.get('C')).toMatch(/^\\\|\\\|:/);
+    expect(memos.get('E')).toMatch(/^1\. 弓.*:\\\|\\\|$/);
+    expect(memo.text).not.toContain('First ending');
+    for (const text of memos.values()) {
+      const stanza = text.replace(/^2\. |^1\. |^\\\|\\\|: /, '').replace(/ :.*$/, '');
+      expect(fairCopy.text).toContain(stanza);
+      expect(performance.text).toContain(stanza);
     }
 
-    function permutations(values: number[]): number[][] {
+    function permutations(values: string[]): string[][] {
       if (values.length === 0) return [[]];
       return values.flatMap((value, i) =>
         permutations(values.filter((_, j) => i !== j)).map((rest) => [value, ...rest]),
       );
     }
 
-    const orders = permutations([1, 2, 3, 4, 5, 6]);
+    const orders = permutations(['A', 'B', 'C', 'D', 'E', 'F']);
     expect(orders).toHaveLength(720);
     const solutions = orders.filter((order) => {
-      const position = (id: number) => order.indexOf(id);
+      const position = (id: string) => order.indexOf(id);
       return (
-        position(4) === 5 &&
-        position(1) + 1 === position(4) &&
-        position(6) + 1 === position(2) &&
-        position(3) < position(6) &&
-        position(5) > position(2)
+        position('D') === 5 &&
+        position('A') + 1 === position('D') &&
+        position('F') + 1 === position('B') &&
+        position('C') < position('F') &&
+        position('E') > position('B')
       );
     });
-    expect(solutions).toEqual([[3, 6, 2, 5, 1, 4]]);
+    expect(solutions).toEqual([['C', 'F', 'B', 'E', 'A', 'D']]);
 
     const strings = new Map([
-      [1, '6'],
-      [2, '8'],
-      [3, '1'],
-      [4, '5'],
-      [5, '4'],
-      [6, '3'],
+      ['A', '6'],
+      ['B', '8'],
+      ['C', '1'],
+      ['D', '5'],
+      ['E', '4'],
+      ['F', '3'],
     ]);
     const order = solutions[0]!;
-    const notes = order
-      .map((id, index) => {
-        const note = strings.get(id);
-        const cue = cues.get(id)?.cue;
-        if (!note || !cue) throw new Error(`メモ ${id} の演奏情報がありません`);
-        if (cue === '一') return note;
-        if (cue === '二') return note + note;
-        const previous = strings.get(order[index - 1]!);
-        if (!previous) throw new Error('返し音の前の行がありません');
-        return note + previous;
-      })
-      .join('');
-    expect(notes).toBe('1338346455');
+    const performanceOrder = [...order.slice(0, 4), ...order.slice(0, 3), ...order.slice(4)];
+    const notes = performanceOrder.map((id) => strings.get(id)).join('');
+    expect(order.join('')).toBe('CFBEAD');
+    expect(notes).toBe('138413865');
     const { engine, step } = setup('932', ['f53']);
     expect(choose(engine, step, '', notes).state.scene).toBe('940');
   });
@@ -1779,9 +1784,8 @@ describe('新・天の神々たち', () => {
     expect(step.state.scene).toBe('912');
     const beforeSort = engine.view(step.state, step.global).markdown;
     expect(beforeSort).toContain('女神の微笑みで結ぶ');
-    expect(beforeSort).toContain('直前の詩の行の弦');
-    expect(beforeSort).not.toContain('誰を詠んでいるのか');
-    expect(beforeSort).not.toContain('362514');
+    expect(beforeSort).not.toContain('First ending');
+    expect(beforeSort).not.toContain('CFBEAD');
     step = choose(engine, step, '', '123456');
     expect(step.state.scene).toBe('914');
     step = choose(engine, step, 'もう一度並べる');
@@ -1791,48 +1795,51 @@ describe('新・天の神々たち', () => {
     step = follow(engine, choose(engine, step, '', '123456'), ['もう一度並べる']);
     expect(engine.view(step.state, step.global).markdown).toContain('結びは女神、そのすぐ前が父');
     step = follow(engine, choose(engine, step, '', '123456'), ['もう一度並べる']);
-    expect(engine.view(step.state, step.global).markdown).toContain('362514');
+    expect(engine.view(step.state, step.global).markdown).toContain('CFBEAD');
     expect(step.state.params.p07).toBe(3);
-    step = choose(engine, step, '', '362514');
+    step = choose(engine, step, '', 'CFBEAD');
     expect(step.state.scene).toBe('916');
     expect(step.state.flags).toContain('f55');
     step = follow(engine, step, ['庭園へ戻る', 'ユイターの声がした断崖', '竪琴を構える']);
     expect(step.state.scene).toBe('932');
     const beforePerformance = engine.view(step.state, step.global).markdown;
-    expect(beforePerformance).toContain('清書のとおり');
+    expect(beforePerformance).toContain('書き写した歌を広げ');
     expect(beforePerformance).not.toContain('人の子も詠まれている');
-    expect(beforePerformance).not.toContain('1338346455');
+    expect(beforePerformance).not.toContain('138413865');
+    expect(beforePerformance).not.toContain('とはなんだろう');
+    expect(beforePerformance).not.toContain('繰り返しのことよ');
     expect(beforePerformance).toContain('ユイターの嵐が襲い掛かってくる');
-    step = choose(engine, step, '', '138465');
+    step = choose(engine, step, '', '138413864');
     expect(step.state.scene).toBe('934');
     expect(engine.view(step.state, step.global).markdown).toContain('「敵の攻撃」を1回押す');
     step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('人の子も詠まれている');
-    step = choose(engine, step, '', '138465');
+    expect(engine.view(step.state, step.global).markdown).toContain(
+      '「||:～:||」は繰り返しのことよ',
+    );
+    step = choose(engine, step, '', '138413864');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain(
-      '直前に鳴った最後の音だけで判断しない',
-    );
+    expect(engine.view(step.state, step.global).markdown).toContain('First ending');
+    expect(engine.view(step.state, step.global).markdown).toContain('2回目は飛ばして2.へ');
     expect(engine.view(step.state, step.global).markdown).not.toContain('ノーネーム');
-    step = choose(engine, step, '', '138465');
+    step = choose(engine, step, '', '138413864');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
     expect(engine.view(step.state, step.global).markdown).toContain('ノーネーム');
-    step = choose(engine, step, '', '138465');
+    step = choose(engine, step, '', '138413864');
     expect(step.state.scene).toBe('934');
     step = choose(engine, step, 'もう一度弾く');
-    expect(engine.view(step.state, step.global).markdown).toContain('1338346455');
+    expect(engine.view(step.state, step.global).markdown).toContain('138413865');
     expect(step.state.params).toMatchObject({ p05: 4, p07: 3 });
     expect(step.global.results.gods ?? []).not.toContain('r25');
-    step = choose(engine, step, '', '1338346455');
+    step = choose(engine, step, '', '138413865');
     expect(step.state.scene).toBe('940');
     expect(step.global.results.gods).toContain('r25');
   });
 
   it('resumes the current performance after a failure without repeating its effects', () => {
     const { engine, step } = setup('932', ['f53']);
-    const failed = choose(engine, step, '', '138465');
+    const failed = choose(engine, step, '', '138413864');
     const saved = structuredClone(failed);
     const before = structuredClone(saved);
     expect(saved.state.params.p05).toBe(1);
@@ -1840,8 +1847,10 @@ describe('新・天の神々たち', () => {
     expect(saved).toEqual(before);
     const retry = choose(engine, saved, 'もう一度弾く');
     expect(retry.state.params.p05).toBe(1);
-    expect(engine.view(retry.state, retry.global).markdown).toContain('人の子も詠まれている');
-    const success = choose(engine, retry, '', '1338346455');
+    expect(engine.view(retry.state, retry.global).markdown).toContain(
+      '「||:～:||」は繰り返しのことよ',
+    );
+    const success = choose(engine, retry, '', '138413865');
     expect(success.global.results.gods).toContain('r25');
     const completed = structuredClone(success);
     engine.view(completed.state, completed.global);
@@ -1903,15 +1912,17 @@ describe('新・天の神々たち', () => {
     expect(unsortedText).toContain('順番はまだ解けていない');
     expect(unsortedText).toContain('女神の微笑み');
     expect(unsortedText).toContain('子を呑む父を逃れて育ち');
-    expect(unsortedText).toContain('二つの行で弾く番号は');
-    const success = choose(unsorted.engine, unsorted.step, '', '1338346455');
+    expect(unsortedText).toContain('||:');
+    expect(unsortedText).toContain('とはなんだろう');
+    expect(unsortedText).not.toContain('繰り返しのことよ');
+    const success = choose(unsorted.engine, unsorted.step, '', '138413865');
     expect(success.state.scene).toBe('940');
 
     const sorted = setup('932', ['f53', 'f55']);
     const sortedText = sorted.engine.view(sorted.step.state, sorted.step.global).markdown;
-    expect(sortedText).toContain('清書のとおり');
+    expect(sortedText).toContain('書き写した歌を広げ');
     expect(sortedText).not.toContain('順番はまだ解けていない');
-    expect(choose(sorted.engine, sorted.step, '', '1338346455').state.scene).toBe('940');
+    expect(choose(sorted.engine, sorted.step, '', '138413865').state.scene).toBe('940');
   });
 
   it('describes gods according to the statues the player actually examined', () => {
@@ -2020,7 +2031,6 @@ describe('新・天の神々たち', () => {
     ['251', 'それでも振り返らずに進む', '構わず山を登る', '254', 'r47'],
     ['615', '女の子を連れて行くよう迫る', '力ずくで女の子を奪い返す', '1163', 'r49'],
     ['620', '壊れた橋を跳び越えようとする', '構わず跳ぶ', '1165', 'r48'],
-    ['1108', '鎖を引きちぎって鏡を奪う', '', '1109', 'r50'],
     ['205', '岩棚を使わず、風の強い岩壁を直登する', '構わず岩壁を直登する', '207', 'r51'],
     ['240', '竜巻が来る前に走って抜ける', 'それでも走り抜ける', '245', 'r52'],
     ['662', '炎の種を鍋から出し、走り抜ける', '炎を手に持ったまま駆け出す', '1175', 'r53'],
