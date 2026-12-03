@@ -21,6 +21,7 @@
 | [player-elapsed-scene-count.md](./player-elapsed-scene-count.md) | プレイヤー画面の経過シーン数表示仕様（実装済み） |
 | [scepter-v2-migration.md](./scepter-v2-migration.md) | 「新・消えた王さまの杖」の v2 移行仕様（実装済み） |
 | [gods-puzzles.md](./gods-puzzles.md) | 「新・天の神々たち」の壁画・橋守の謎解きと危険度の仕様（実装済み） |
+| [gods-fruit-branches.md](./gods-fruit-branches.md) | 「新・天の神々たち」の果実探索の危険な分岐（実装済み） |
 | [gods-scene-grouping.md](./gods-scene-grouping.md) | 「新・天の神々たち」のシーン配置とBGMの整理（実装済み） |
 | [playground-markdown-editor.md](./playground-markdown-editor.md) | Playground 本文エディターの Markdown 入力補助仕様（実装済み） |
 | [playground-backspace-navigation.md](./playground-backspace-navigation.md) | Playground 編集中の Backspace によるページ離脱の防止仕様（実装済み） |
