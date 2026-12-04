@@ -708,7 +708,12 @@ export function TestPlay({
         {...(inputs.length > 0
           ? {
               sceneInputs: (
-                <SceneActionInputs inputs={inputs} prefix={prefix} onParamChange={changeParam} />
+                <SceneActionInputs
+                  inputs={inputs}
+                  params={scenario.params}
+                  prefix={prefix}
+                  onParamChange={changeParam}
+                />
               ),
             }
           : {})}

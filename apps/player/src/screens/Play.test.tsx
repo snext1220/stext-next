@@ -99,15 +99,12 @@ describe('gods feature demonstrations', () => {
     );
   }
 
-  it('reveals and hides the bridge keeper’s optional hint', () => {
-    renderGods('1103');
-    const hint = screen.getByRole('button', { name: '伏せ字（タップで表示）' });
-    expect(hint.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.click(hint);
-    expect(hint.getAttribute('aria-pressed')).toBe('true');
-    expect(hint.textContent).toContain('泉のどちら側');
-    fireEvent.click(hint);
-    expect(hint.getAttribute('aria-pressed')).toBe('false');
+  it('lets the player talk to a fish and return to the choice', () => {
+    renderGods('820');
+    fireEvent.click(screen.getByRole('button', { name: /岩の近くの魚に話しかける/ }));
+    expect(screen.getByText(/儂は普通の魚ではないんじゃよ/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /ほかの魚の話も聞く/ }));
+    expect(screen.getByRole('button', { name: /水草の間の魚に話しかける/ })).toBeTruthy();
   });
 
   it('lets the player inspect a statue and return to the ridge', () => {
@@ -133,13 +130,13 @@ describe('gods feature demonstrations', () => {
 
   it('lets the player read and perform the harp melody without audio', () => {
     renderGods('932');
-    expect(screen.getByText(/メモの端にある/)).toBeTruthy();
+    expect(screen.getByText(/書き写した歌を広げ/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('答え'), { target: { value: '138465' } });
     fireEvent.click(screen.getByRole('button', { name: '回答する' }));
     expect(screen.getByText(/調べが、乱れた/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '敵の攻撃' }));
     fireEvent.click(screen.getByRole('button', { name: /もう一度弾く/ }));
-    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '1338346455' } });
+    fireEvent.change(screen.getByLabelText('答え'), { target: { value: '138413865' } });
     fireEvent.click(screen.getByRole('button', { name: '回答する' }));
     expect(screen.getByText(/なんと素晴らしい音色/)).toBeTruthy();
   });
@@ -167,6 +164,18 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByRole('button', { name: '旅人の薬草（取得済み）' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /妖を撃退して山道へ戻る/ }));
     expect(screen.getByText(/石像の並ぶ山道/)).toBeTruthy();
+  });
+
+  it('shows the parameter name in the action panel for the final battle', () => {
+    renderGods('1028');
+    const action = within(screen.getByRole('region', { name: 'シーン操作' }));
+    expect(action.getByText('アンナに届いた攻撃').tagName).toBe('LABEL');
+    expect(action.queryByText('パラメーター p04')).toBeNull();
+    const input = action.getByRole<HTMLInputElement>('textbox', { name: 'アンナに届いた攻撃' });
+    expect(input.value).toBe('0');
+    fireEvent.change(input, { target: { value: '3' } });
+    expect(input.value).toBe('3');
+    expect(screen.getByRole('button', { name: /アンナに届いた攻撃が3回になった/ })).toBeTruthy();
   });
 });
 

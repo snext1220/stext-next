@@ -1,3 +1,4 @@
+import type { Scenario } from '@stext/schema';
 import { useId, useLayoutEffect, useState } from 'react';
 import { ParamInput, type useSceneInputs } from './SceneText.js';
 
@@ -21,10 +22,12 @@ export function useSceneInputFocus() {
 
 export function SceneActionInputs({
   inputs,
+  params,
   prefix,
   onParamChange,
 }: {
   inputs: ReturnType<typeof useSceneInputs>;
+  params: Scenario['params'];
   prefix: string;
   onParamChange: (id: string, value: string) => void;
 }) {
@@ -35,7 +38,7 @@ export function SceneActionInputs({
     <div className="scene-action-inputs">
       {inputs.map(({ param, value }, i) => {
         const label = param
-          ? `パラメーター ${param}`
+          ? params.find((entry) => entry.id === param)?.text || `パラメーター ${param}`
           : `シーン内メモ${memoCount > 1 ? ` ${++memoNumber}` : ''}`;
         const identity = param ? `param:${param}` : `memo:${value}`;
         const occurrence = (occurrences.get(identity) ?? 0) + 1;

@@ -238,6 +238,8 @@ describe('TestPlay', () => {
     fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
     const panel = within(screen.getByRole('region', { name: '試遊の状態と操作' }));
     const [first, second, param] = panel.getAllByRole<HTMLInputElement>('textbox');
+    expect(panel.getByText('暗号').tagName).toBe('LABEL');
+    expect(panel.getByRole('textbox', { name: '暗号' })).toBe(param);
     expect(screen.getAllByRole('button', { name: 'シーン操作で入力' })).toHaveLength(3);
     fireEvent.change(first!, { target: { value: '5' } });
     fireEvent.change(param!, { target: { value: '8' } });
