@@ -1226,7 +1226,13 @@ describe('新・天の神々たち', () => {
       '虫たちの様子を観察する',
       '落ちた実を追う',
       '窪みを調べる',
-      '実を虫へ転がして反応を待つ',
+      '外の実を一緒に運ぶ',
+      '動かずに待つ',
+      '虫と一緒に実を押す',
+      '窪みを見る',
+      '果実を一つ分けてほしいと伝える',
+      '虫たちの様子を待つ',
+      '差し出された実を受け取る',
       '虫たちに礼を言い、広間へ戻る',
       '最上層（太陽の神の宮）',
       '広間へ戻る',
@@ -1644,12 +1650,73 @@ describe('新・天の神々たち', () => {
       '虫たちの様子を観察する',
       '落ちた実を追う',
       '窪みを調べる',
-      '実を虫へ転がして反応を待つ',
+      '外の実を一緒に運ぶ',
+      '動かずに待つ',
+      '虫と一緒に実を押す',
+      '窪みを見る',
+      '果実を一つ分けてほしいと伝える',
+      '虫たちの様子を待つ',
+      '差し出された実を受け取る',
       '虫たちに礼を言い、広間へ戻る',
     ]);
     expect(step.state.scene).toBe('600');
     expect(step.state.items).toContain('i05');
     expect(step.global.results.gods).toContain('r46');
+    expect(step.state.flags).toContain('f100');
+  });
+
+  it('lets the player read insect signals, restart the task, and retry negotiations safely', () => {
+    const { engine, step: initial } = setup('1141', ['f45']);
+    expect(engine.view(initial.state, initial.global).markdown).toContain('一回');
+    expect(engine.view(initial.state, initial.global).markdown).toContain('二回');
+
+    let step = choose(engine, initial, '窪みを調べる');
+    step = choose(engine, step, '合図を思い出す');
+    expect(step.state.scene).toBe('708');
+    step = choose(engine, step, '窪みへ戻る');
+    step = choose(engine, step, '外の実を一緒に運ぶ');
+
+    const hp = step.state.chara.hp;
+    step = choose(engine, step, 'かまわず実を押す');
+    expect(step.state.scene).toBe('704');
+    expect(step.state.chara.hp).toBe(hp);
+    expect(step.state.flags).not.toContain('f100');
+    step = choose(engine, step, 'もう一度様子を見る');
+    step = choose(engine, step, '動かずに待つ');
+    step = choose(engine, step, '窪みへ戻る');
+    expect(step.state.scene).toBe('1142');
+    expect(step.state.flags).not.toContain('f100');
+
+    step = follow(engine, step, [
+      '外の実を一緒に運ぶ',
+      '動かずに待つ',
+      '虫と一緒に実を押す',
+      '窪みを見る',
+    ]);
+    expect(step.state.flags).toContain('f100');
+    const saved = structuredClone(step);
+    expect(engine.view(saved.state, saved.global).markdown).toContain(
+      '外の実は、虫たちと協力して窪みへ運び終えている',
+    );
+    const resumedChoices = engine
+      .view(saved.state, saved.global)
+      .choices.map((choice) => choice.label);
+    expect(resumedChoices).toContain('果実を一つ分けてほしいと伝える');
+    expect(resumedChoices).toContain('窪みから果実を奪う');
+    expect(resumedChoices).toContain('細枝の先へ行く');
+    expect(resumedChoices).not.toContain('外の実を一緒に運ぶ');
+    const resumed = choose(engine, saved, '果実を一つ分けてほしいと伝える');
+
+    step = choose(engine, resumed, '窪みの実に手を伸ばす');
+    expect(step.state.scene).toBe('707');
+    expect(step.state.chara.hp).toBe(hp);
+    step = choose(engine, step, 'もう一度頼む');
+    step = choose(engine, step, '虫たちの様子を待つ');
+    expect(engine.view(step.state, step.global).markdown).toContain('二回');
+    step = choose(engine, step, '窪みへ戻る');
+    expect(step.state.scene).toBe('1142');
+    expect(step.state.items).not.toContain('i05');
+    expect(step.global.results.gods ?? []).not.toContain('r46');
   });
 
   it('forces a retreat without fruit after repeated attacks on the hollow', () => {
@@ -1689,7 +1756,15 @@ describe('新・天の神々たち', () => {
       step = choose(engine, step, '虫たちの窪みを訪ねる');
     }
 
-    step = choose(engine, step, '実を虫へ転がして反応を待つ');
+    step = follow(engine, step, [
+      '外の実を一緒に運ぶ',
+      '動かずに待つ',
+      '虫と一緒に実を押す',
+      '窪みを見る',
+      '果実を一つ分けてほしいと伝える',
+      '虫たちの様子を待つ',
+      '差し出された実を受け取る',
+    ]);
     expect(step.state.items).toContain('i05');
     expect(step.global.results.gods).toContain('r46');
   });
@@ -1750,7 +1825,7 @@ describe('新・天の神々たち', () => {
 
   it('warns about the brittle branch and allows retreat or a distinct falling ending', () => {
     const { engine, step: initial } = setup('1141', ['f45']);
-    expect(engine.view(initial.state, initial.global).markdown).toContain('細い枝');
+    expect(engine.view(initial.state, initial.global).markdown).toContain('細枝');
     let step = follow(engine, initial, ['窪みを調べる', '細枝の先へ行く']);
     expect(engine.view(step.state, step.global).markdown).toContain(
       '落ちれば掴まる枝も見当たらない',
