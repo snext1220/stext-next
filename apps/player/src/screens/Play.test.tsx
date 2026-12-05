@@ -6,7 +6,7 @@ import { validateScenario, type Scenario } from '@stext/schema';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioDirector } from '../audio.js';
-import { saveSlots } from '../storage.js';
+import { loadGame, saveSlots } from '../storage.js';
 import { Play } from './Play.js';
 
 vi.mock('../data.js', () => ({
@@ -73,7 +73,7 @@ function renderPlay() {
 }
 
 describe('gods feature demonstrations', () => {
-  function renderGods(sceneId: string) {
+  function renderGods(sceneId: string, flags: string[] = []) {
     const data: unknown = JSON.parse(
       readFileSync(resolve('scenarios', 'gods', 'scenario.json'), 'utf8'),
     );
@@ -83,9 +83,10 @@ describe('gods feature demonstrations', () => {
     const engine = createEngine(result.scenario);
     const initial = engine.start(global);
     const step = engine.enterScene(initial.state, initial.global, sceneId);
+    step.state.flags.push(...flags);
     if (sceneId === '305') step.state.chara.str = 20;
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    render(
+    const mounted = render(
       <Play
         id="gods"
         scenario={result.scenario}
@@ -97,6 +98,7 @@ describe('gods feature demonstrations', () => {
         onSettings={vi.fn()}
       />,
     );
+    return { ...mounted, scenario: result.scenario, global: step.global };
   }
 
   it('lets the player talk to a fish and return to the choice', () => {
@@ -164,6 +166,55 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByRole('button', { name: '旅人の薬草（取得済み）' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /妖を撃退して山道へ戻る/ }));
     expect(screen.getByText(/石像の並ぶ山道/)).toBeTruthy();
+  });
+
+  it('shows the fruit illustration and insect battle outcomes before combat', () => {
+    renderGods('700');
+    expect(screen.getByAltText('甲冑虫に囲まれた冒険者と赤い果実のイメージ')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /左の枝へ/ }));
+    fireEvent.click(screen.getByRole('button', { name: /茂みに潜り込む/ }));
+    expect(screen.getByRole('button', { name: /装甲を破った/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /HPが0以下になった/ })).toBeTruthy();
+  });
+
+  it('introduces the insect elder after returning to the trunk', () => {
+    renderGods('706', ['f102', 'f103']);
+    expect(screen.queryByRole('button', { name: /長老の話を聞く/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /幹へ戻る/ }));
+    expect(screen.getByText(/介抱を終えて幹へ戻ると/)).toBeTruthy();
+  });
+
+  it('saves armor damage and continues the insect battle after reloading', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const { unmount, scenario: gods, global } = renderGods('711');
+    fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'ダイスを振る' }));
+    fireEvent.click(screen.getByRole('button', { name: '攻撃する' }));
+    const saved = loadGame('gods');
+    if (!saved) throw new Error('Battle was not saved');
+    expect(saved.scene).toBe('701');
+    expect(saved.params.p08).toBe(2);
+    unmount();
+    render(
+      <Play
+        id="gods"
+        scenario={gods}
+        initial={saved}
+        global={global}
+        onGlobal={vi.fn()}
+        audio={new AudioDirector(false)}
+        settings={{ theme: 'system', fontSize: 'medium', fontFamily: 'mincho' }}
+        onSettings={vi.fn()}
+      />,
+    );
+    const enemy = screen.getByRole('region', { name: '敵：左の甲冑虫' });
+    expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: /続けて攻撃する/ }));
+    expect(screen.getByText(/今は2回目の攻撃/)).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: '敵：左の甲冑虫' }).querySelector('.enemy-hp b')
+        ?.textContent,
+    ).toBe('2');
   });
 
   it('shows the parameter name in the action panel for the final battle', () => {

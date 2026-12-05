@@ -1,7 +1,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { checkScenario, validateScenario } from '@stext/schema';
 import { describe, expect, it } from 'vitest';
-import { applyDrop, computeDamage, dropFor, receiveAttack, rollDice } from './battle.js';
+import {
+  applyDrop,
+  attackEnemy,
+  computeDamage,
+  dropFor,
+  receiveAttack,
+  rollDice,
+} from './battle.js';
 import { createEngine, type Engine, type Step } from './engine.js';
 import { emptyGlobalState } from './state.js';
 
@@ -30,6 +37,54 @@ function setup(scene: string, flags: string[] = [], random: () => number = () =>
 
 function follow(engine: Engine, step: Step, labels: string[]): Step {
   return labels.reduce((current, label) => choose(engine, current, label), step);
+}
+
+function loseInsectFight(engine: Engine, current: Step): Step {
+  let step = current;
+  while (step.state.chara.hp > 0) {
+    let enemy = engine.view(step.state, step.global).enemies[0];
+    if (!enemy?.attack || !enemy.func) throw new Error('Missing insect attack');
+    attackEnemy(
+      engine.effectContext(step.state, step.global, []),
+      enemy,
+      Number(step.state.params.p08),
+      [1, 1],
+    );
+    if (step.state.scene === '701') {
+      step = choose(engine, step, '外れたので反撃を受ける');
+      if (step.state.chara.hp <= 0) break;
+      enemy = engine.view(step.state, step.global).enemies[0];
+      if (!enemy?.attack || !enemy.func) throw new Error('Missing insect attack');
+    }
+    receiveAttack(
+      engine.effectContext(step.state, step.global, []),
+      enemy.attack,
+      enemy.func,
+      [6, 6],
+    );
+    if (step.state.scene === '704' && step.state.chara.hp > 0) {
+      step = follow(engine, step, ['装甲が戻った', '最初から挑む']);
+    }
+  }
+  return choose(engine, step, 'HPが0以下になった');
+}
+
+function fruitFromInsectKing(engine: Engine, initial: Step): Step {
+  let step = initial;
+  for (const route of [
+    ['左の枝へ', '枝の上を進む', '果実を奪おうとする'],
+    ['左の枝へ', '茂みに潜り込む'],
+    ['右の枝へ', '木の洞に入る', '果実を奪おうとする'],
+  ]) {
+    step = loseInsectFight(engine, follow(engine, step, route));
+    step = choose(engine, step, '幹へ戻る');
+  }
+  return follow(engine, step, [
+    '虫たちの話を聞く',
+    '虫王を選ぶ',
+    'カムシ',
+    '虫たちに礼を言い、広間へ戻る',
+  ]);
 }
 
 describe('新・天の神々たち', () => {
@@ -273,7 +328,7 @@ describe('新・天の神々たち', () => {
       '290': 'gate-god.webp',
       '510': 'celestial-garden.webp',
       '664': 'flame-seed.webp',
-      '722': 'red-fruit.webp',
+      '700': 'red-fruit.webp',
       '940': 'anna-yuiter.webp',
       '1024': 'final-battle.webp',
       '1052': 'village-epilogue.webp',
@@ -298,6 +353,14 @@ describe('新・天の神々たち', () => {
     expect(
       substitute.engine.view(substitute.step.state, substitute.step.global).markdown,
     ).not.toContain('flame-seed.webp');
+  });
+
+  it.each(['左の枝へ', '右の枝へ'])('shows the fruit illustration before entering %s', (branch) => {
+    const { engine, step } = setup('600', ['f45']);
+    const tree = choose(engine, step, '大樹＜ユイターの杖＞の梢');
+    expect(tree.state.scene).toBe('700');
+    expect(engine.view(tree.state, tree.global).markdown).toContain('](red-fruit.webp)');
+    expect(choose(engine, tree, branch).state.scene).toBe(branch === '左の枝へ' ? '710' : '715');
   });
 
   it('has consistent scenario references and an achievement for every bad ending', () => {
@@ -1223,17 +1286,9 @@ describe('新・天の神々たち', () => {
       'フェリスの頼みを思い出す',
       '広間へ戻る',
       '大樹＜ユイターの杖＞の梢',
-      '虫たちの様子を観察する',
-      '落ちた実を追う',
-      '窪みを調べる',
-      '外の実を一緒に運ぶ',
-      'めくれる葉の端を押さえ、足場を広げる',
-      '虫と一緒に実を押す',
-      '窪みを見る',
-      '果実を一つ分けてほしいと伝える',
-      '手を引き、仲間たちの様子を見守る',
-      '差し出された実を受け取る',
-      '虫たちに礼を言い、広間へ戻る',
+    ]);
+    step = fruitFromInsectKing(engine, step);
+    step = follow(engine, step, [
       '最上層（太陽の神の宮）',
       '広間へ戻る',
       '鍛冶の神ペトスの工房',
@@ -1598,7 +1653,7 @@ describe('新・天の神々たち', () => {
     }
   });
 
-  it('keeps the original fire-and-fruit route available', () => {
+  it('keeps the fire-and-fruit route available through the insect king', () => {
     const { engine, step: initial } = setup('600', ['f40', 'f41']);
     initial.state.items.push('i01');
     let step = follow(engine, initial, [
@@ -1620,19 +1675,9 @@ describe('新・天の神々たち', () => {
       'フェリスの頼みを思い出す',
       '広間へ戻る',
       '大樹＜ユイターの杖＞の梢',
-      '左の枝へ',
-      '茂みに潜り込む',
-      '先へ進む',
-      '＜赤い果実＞を採る',
-      '逃げろ！',
-      '葉の茂みに身を隠す',
-      '木の洞をくぐり抜ける',
-      '虫の隙間を縫って全力疾走',
-      '広間へ戻る',
-      '最上層（太陽の神の宮）',
-      '広間へ戻る',
-      '鍛冶の神ペトスの工房',
     ]);
+    step = fruitFromInsectKing(engine, step);
+    step = follow(engine, step, ['最上層（太陽の神の宮）', '広間へ戻る', '鍛冶の神ペトスの工房']);
     expect(step.state.scene).toBe('650');
     expect(step.state.flags).toEqual(expect.arrayContaining(['f45', 'f47']));
     expect(step.state.flags).not.toContain('f48');
@@ -1644,251 +1689,323 @@ describe('新・天の神々たち', () => {
     expect(engine.view(step.state, step.global).markdown).toContain('真新しい鋼の釘');
   });
 
-  it('rewards observing the insects with a safe fruit route', () => {
-    const { engine, step: initial } = setup('700', ['f45']);
-    const step = follow(engine, initial, [
-      '虫たちの様子を観察する',
-      '落ちた実を追う',
-      '窪みを調べる',
-      '外の実を一緒に運ぶ',
-      'めくれる葉の端を押さえ、足場を広げる',
-      '虫と一緒に実を押す',
-      '窪みを見る',
-      '果実を一つ分けてほしいと伝える',
-      '手を引き、仲間たちの様子を見守る',
-      '差し出された実を受け取る',
-      '虫たちに礼を言い、広間へ戻る',
-    ]);
-    expect(step.state.scene).toBe('600');
-    expect(step.state.items).toContain('i05');
-    expect(step.global.results.gods).toContain('r46');
-    expect(step.state.flags).toContain('f100');
+  it('introduces the elder only after losing on all three distinct paths in either order', () => {
+    const routes = [
+      { path: ['左の枝へ', '枝の上を進む', '果実を奪おうとする'], flag: 'f101' },
+      { path: ['左の枝へ', '茂みに潜り込む'], flag: 'f102' },
+      { path: ['右の枝へ', '木の洞に入る', '果実を奪おうとする'], flag: 'f103' },
+    ];
+    for (const order of [routes, [routes[0]!, routes[2]!, routes[1]!], [...routes].reverse()]) {
+      const { engine, step: initial } = setup('700', ['f45']);
+      initial.state.chara.hp_m = 100;
+      initial.state.chara.hp = 100;
+      initial.state.chara.mp = 13;
+      const stars = [...initial.state.stars];
+      let step = initial;
+      for (let i = 0; i < order.length; i++) {
+        const route = order[i]!;
+        step = loseInsectFight(engine, follow(engine, step, route.path));
+        expect(step.state.flags).toContain(route.flag);
+        expect(step.state.chara.hp).toBe(100);
+        expect(step.state.chara.mp).toBe(13);
+        expect(step.state.stars).toEqual(stars);
+        const choices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
+        expect(choices).toEqual(['幹へ戻る']);
+        step = choose(engine, structuredClone(step), '幹へ戻る');
+        expect(step.state.scene).toBe(i === 2 ? '718' : '700');
+        if (i === 0) {
+          step = loseInsectFight(engine, follow(engine, step, route.path));
+          expect(step.state.flags.filter((flag) => /^f10[123]$/.test(flag))).toEqual([route.flag]);
+          step = choose(engine, step, '幹へ戻る');
+        }
+      }
+      expect(step.state.scene).toBe('718');
+      expect(engine.view(step.state, step.global).markdown).toContain('幹へ戻ると');
+      step = follow(engine, step, ['幹へ戻る', '長老に話しかける']);
+      expect(step.state.scene).toBe('720');
+      step = follow(engine, step, ['幹へ戻る', ...order[0]!.path]);
+      step = loseInsectFight(engine, step);
+      expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toEqual([
+        '幹へ戻る',
+      ]);
+      step = follow(engine, step, ['幹へ戻る', '長老に話しかける']);
+      expect(step.state.scene).toBe('720');
+    }
+    expect(setup('700').step.state.flags).not.toEqual(expect.arrayContaining(['f101']));
   });
 
-  it('lets the player read insect signals, restart the task, and retry negotiations safely', () => {
-    const { engine, step: initial } = setup('1141', ['f45']);
-    expect(engine.view(initial.state, initial.global).markdown).toContain('一回');
-    expect(engine.view(initial.state, initial.global).markdown).toContain('二回');
-
-    let step = choose(engine, initial, '窪みを調べる');
-    step = choose(engine, step, '合図を思い出す');
-    expect(step.state.scene).toBe('708');
-    step = choose(engine, step, '窪みへ戻る');
-    step = choose(engine, step, '外の実を一緒に運ぶ');
-
-    const taskChoices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
-    expect(taskChoices).toContain('めくれる葉の端を押さえ、足場を広げる');
-    expect(taskChoices).not.toContain('動かずに待つ');
-    const hp = step.state.chara.hp;
-    step = choose(engine, step, 'かまわず実を押す');
-    expect(step.state.scene).toBe('704');
-    expect(step.state.chara.hp).toBe(hp);
-    expect(step.state.flags).not.toContain('f100');
-    step = choose(engine, step, 'もう一度様子を見る');
-    step = choose(engine, step, 'めくれる葉の端を押さえ、足場を広げる');
-    step = choose(engine, step, '窪みへ戻る');
-    expect(step.state.scene).toBe('1142');
-    expect(step.state.flags).not.toContain('f100');
-
-    step = follow(engine, step, [
-      '外の実を一緒に運ぶ',
-      'めくれる葉の端を押さえ、足場を広げる',
-      '虫と一緒に実を押す',
-      '窪みを見る',
-    ]);
-    expect(step.state.flags).toContain('f100');
-    const saved = structuredClone(step);
-    expect(engine.view(saved.state, saved.global).markdown).toContain(
-      '外の実は、虫たちと協力して窪みへ運び終えている',
+  it('records consecutive armor strikes, resets a miss, and restores a saved battle', () => {
+    const { engine, step: initial } = setup('700');
+    initial.state.chara.hp = 100;
+    initial.state.chara.hp_m = 100;
+    let step = follow(engine, initial, ['左の枝へ', '枝の上を進む', '果実を奪おうとする']);
+    const hit = (dice: number[]) => {
+      const enemy = engine.view(step.state, step.global).enemies[0];
+      if (!enemy) throw new Error('Missing insect');
+      return attackEnemy(
+        engine.effectContext(step.state, step.global, []),
+        enemy,
+        Number(step.state.params.p08),
+        dice,
+      );
+    };
+    expect(hit([6, 6]).hp).toBe(2);
+    step = structuredClone(step);
+    expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toContain(
+      '続けて攻撃する',
     );
-    const resumedChoices = engine
-      .view(saved.state, saved.global)
-      .choices.map((choice) => choice.label);
-    expect(resumedChoices).toContain('果実を一つ分けてほしいと伝える');
-    expect(resumedChoices).toContain('窪みから果実を奪う');
-    expect(resumedChoices).toContain('細枝の先へ行く');
-    expect(resumedChoices).not.toContain('外の実を一緒に運ぶ');
-    const resumed = choose(engine, saved, '果実を一つ分けてほしいと伝える');
-
-    step = choose(engine, resumed, '窪みの実に手を伸ばす');
-    expect(step.state.scene).toBe('707');
-    expect(step.state.chara.hp).toBe(hp);
-    step = choose(engine, step, 'もう一度頼む');
-    step = choose(engine, step, '手を引き、仲間たちの様子を見守る');
-    expect(engine.view(step.state, step.global).markdown).toContain('二回');
-    step = choose(engine, step, '窪みへ戻る');
-    expect(step.state.scene).toBe('1142');
-    expect(step.state.items).not.toContain('i05');
-    expect(step.global.results.gods ?? []).not.toContain('r46');
+    step = choose(engine, step, '続けて攻撃する');
+    expect(hit([1, 1]).hp).toBe(2);
+    step = choose(engine, step, '外れたので反撃を受ける');
+    const enemy = engine.view(step.state, step.global).enemies[0];
+    if (!enemy?.attack || !enemy.func) throw new Error('Missing insect counterattack');
+    receiveAttack(
+      engine.effectContext(step.state, step.global, []),
+      enemy.attack,
+      enemy.func,
+      [1, 1],
+    );
+    step = choose(engine, step, '装甲が戻った');
+    expect(step.state.params.p08).toBe(3);
+    step = choose(engine, structuredClone(step), '最初から挑む');
+    for (let i = 0; i < 3; i++) {
+      expect(hit([6, 6]).hp).toBe(2 - i);
+      if (i < 2) step = choose(engine, structuredClone(step), '続けて攻撃する');
+    }
+    step = choose(engine, step, '装甲を破った');
+    expect(step.state.items).toContain('i05');
+    expect(choose(engine, step, '広間へ戻る').state.scene).toBe('600');
   });
 
-  it('forces a retreat without fruit after repeated attacks on the hollow', () => {
-    const { engine, step: initial } = setup('700', ['f45']);
-    initial.state.chara.hp = 30;
-    initial.state.chara.dex = 8;
-    let step = follow(engine, initial, [
-      '虫たちの様子を観察する',
-      '落ちた実を追う',
-      '窪みを調べる',
-    ]);
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      step = choose(engine, step, '窪みから果実を奪う');
-      const view = engine.view(step.state, step.global);
-      expect(view.markdown).toContain('「敵の攻撃」を3回押す');
-      expect(view.markdown).toContain('HPが0以下');
-      expect(view.enemies.map((enemy) => enemy.id)).toEqual(['m25']);
-      const enemy = view.enemies[0];
-      if (!enemy?.attack || !enemy.func) throw new Error('Missing insect attack');
-      for (let hit = 0; hit < 3; hit++) {
+  it.each([
+    [
+      ['左の枝へ', '茂みに潜り込む'],
+      [6, 1],
+    ],
+    [
+      ['右の枝へ', '外側の枝を進む', '果実を奪おうとする'],
+      [6, 6],
+    ],
+  ])('allows a rare victory on %s using the actual battle mechanics', (route, dice) => {
+    const { engine, step: initial } = setup('700');
+    let step = follow(engine, initial, route);
+    const enemy = engine.view(step.state, step.global).enemies[0];
+    if (!enemy?.attack || !enemy.func) throw new Error('Missing insect');
+    initial.state.chara.hp = 100;
+    step.state.chara.hp = 100;
+    for (let attack = 0; attack < 2; attack++) {
+      attackEnemy(
+        engine.effectContext(step.state, step.global, []),
+        enemy,
+        Number(step.state.params.p08),
+        dice,
+      );
+      if (attack === 0) {
         receiveAttack(
           engine.effectContext(step.state, step.global, []),
           enemy.attack,
           enemy.func,
-          [3, 4],
+          [1, 1],
         );
+        step = structuredClone(step);
       }
-      expect(step.state.chara.hp).toBe(30 - (attempt + 1) * 6);
-      expect(step.state.items).not.toContain('i05');
-      expect(step.global.results.gods ?? []).not.toContain('r46');
-      expect(view.choices.map((choice) => choice.label)).not.toContain(
-        '実を虫へ転がして反応を待つ',
-      );
-      step = choose(engine, step, '幹へ撤退する');
-      expect(step.state.scene).toBe('700');
-      step = choose(engine, step, '虫たちの窪みを訪ねる');
     }
-
-    step = follow(engine, step, [
-      '外の実を一緒に運ぶ',
-      'めくれる葉の端を押さえ、足場を広げる',
-      '虫と一緒に実を押す',
-      '窪みを見る',
-      '果実を一つ分けてほしいと伝える',
-      '手を引き、仲間たちの様子を見守る',
-      '差し出された実を受け取る',
-    ]);
+    expect(Number(step.state.params.p08)).toBe(0);
+    step = choose(engine, step, '装甲を破った');
     expect(step.state.items).toContain('i05');
-    expect(step.global.results.gods).toContain('r46');
   });
 
-  it('allows only the ending after the insects reduce HP to zero or below', () => {
-    for (const hp of [7, 6]) {
-      const { engine, step: initial } = setup('1142', ['f84']);
-      initial.state.chara.hp = hp;
-      initial.state.chara.dex = 8;
-      const step = choose(engine, initial, '窪みから果実を奪う');
-      const enemy = engine.view(step.state, step.global).enemies[0];
-      if (!enemy?.attack || !enemy.func) throw new Error('Missing insect attack');
-      receiveAttack(
-        engine.effectContext(step.state, step.global, []),
-        enemy.attack,
-        enemy.func,
-        [6, 6],
-      );
-      expect(step.state.chara.hp).toBe(hp - 7);
-      const choices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
-      expect(choices).not.toContain('幹へ撤退する');
-      expect(choices).toContain('HPが0以下になった');
-      const ending = choose(engine, step, 'HPが0以下になった');
-      expect(ending.state.scene).toBe('9600');
-      expect(ending.state.isEnded).toBe(true);
-      expect(ending.global.results.gods).toContain('r41');
-    }
-  });
-
-  it('makes three insect attacks substantially riskier across dexterity levels', () => {
-    const enemy = scenario.enemies.find((entry) => entry.id === 'm25');
-    if (!enemy?.func) throw new Error('Missing insect attack formula');
-    const formula = enemy.func;
-    const { step } = setup('1144');
-
-    for (const [dex, totalDamage, fatal] of [
-      [6, 563760, 13095],
-      [8, 318816, 918],
-      [10, 136080, 1],
-    ] as const) {
-      const character = { ...step.state.chara, dex };
-      const rolls = Array.from({ length: 36 }, (_, i) =>
-        Math.max(0, computeDamage(formula, [Math.floor(i / 6) + 1, (i % 6) + 1], character)),
-      );
-      let sum = 0;
-      let deaths = 0;
-      for (const first of rolls)
-        for (const second of rolls)
-          for (const third of rolls) {
-            const damage = first + second + third;
-            sum += damage;
-            if (damage >= 15) deaths++;
-          }
-      expect(sum).toBe(totalDamage);
-      expect(deaths).toBe(fatal);
-    }
-  });
-
-  it('warns about the brittle branch and allows retreat or a distinct falling ending', () => {
-    const { engine, step: initial } = setup('1141', ['f45']);
-    expect(engine.view(initial.state, initial.global).markdown).toContain('細枝');
-    let step = follow(engine, initial, ['窪みを調べる', '細枝の先へ行く']);
-    expect(engine.view(step.state, step.global).markdown).toContain(
-      '落ちれば掴まる枝も見当たらない',
-    );
-    step = choose(engine, step, '窪みへ引き返す');
-    expect(step.state.scene).toBe('1142');
-    expect(step.state.items).not.toContain('i05');
-    step = follow(engine, step, ['細枝の先へ行く', '構わず実に手を伸ばす']);
-    expect(step.state.scene).toBe('1146');
-    expect(step.state.isEnded).toBe(true);
-    expect(step.global.results.gods).toContain('r55');
-    expect(engine.view(step.state, step.global)).toMatchObject({
-      end: 'bad',
-      bgm: 'bad.m4a',
-      bgmSource: 'ending',
+  it('keeps damage and the HP100 win rates within the intended ranges', () => {
+    const { engine, step } = setup('700');
+    const enemies = ['m63', 'm64', 'm65'].map((id) => {
+      const enemy = scenario.enemies.find((entry) => entry.id === id);
+      if (!enemy?.func || !enemy.funcOpp || !enemy.attack) throw new Error(`Missing ${id}`);
+      return enemy;
     });
-
-    const oldAchievement = setup('1145');
-    oldAchievement.step.global.results.gods = ['r55'];
-    const repeated = choose(oldAchievement.engine, oldAchievement.step, '構わず実に手を伸ばす');
-    expect(repeated.global.results.gods).toEqual(['r55']);
-  });
-
-  it('keeps saved fruit-route scenes playable without repeating rewards on display', () => {
-    const atObservation = setup('1141');
-    expect(choose(atObservation.engine, atObservation.step, '窪みを調べる').state.scene).toBe(
-      '1142',
-    );
-
-    const atHollow = setup('1142', ['f84']);
-    const returned = choose(atHollow.engine, atHollow.step, '幹へ戻る');
-    expect(choose(atHollow.engine, returned, '虫たちの窪みを訪ねる').state.scene).toBe('1142');
-
-    const atGift = setup('1143', ['f84']);
-    const saved = structuredClone(atGift.step);
-    atGift.engine.view(saved.state, saved.global);
-    atGift.engine.view(saved.state, saved.global);
-    const resumed = choose(atGift.engine, saved, '虫たちに礼を言い、広間へ戻る');
-    expect(resumed.state.items.filter((item) => item === 'i05')).toHaveLength(1);
-    expect(resumed.global.results.gods?.filter((result) => result === 'r46')).toHaveLength(1);
-  });
-
-  it('improves escape odds when the player follows clues or uses high dexterity', () => {
-    const countEscapes = (scene: string, label: string, dex?: number) => {
-      let escapes = 0;
-      for (let roll = 0; roll < 6; roll++) {
-        const run = setup(scene, [], () => roll / 6);
-        if (dex !== undefined) run.step.state.chara.dex = dex;
-        const result = choose(run.engine, run.step, label);
-        if (result.state.scene === '732' || result.state.scene === '738') {
-          escapes++;
+    const rolls = Array.from({ length: 36 }, (_, i) => [Math.floor(i / 6) + 1, (i % 6) + 1]);
+    step.state.bonus = 'gi14';
+    for (const enemy of enemies) {
+      for (const roll of rolls) {
+        step.state.chara.hp = 100;
+        const result = receiveAttack(
+          engine.effectContext(step.state, step.global, []),
+          enemy.attack!,
+          enemy.func!,
+          roll,
+        );
+        expect(result.kind).toBe('damage');
+        expect(100 - step.state.chara.hp).toBeGreaterThanOrEqual(80);
+      }
+    }
+    for (const [enemy, winningPairs] of [
+      [enemies[1]!, 1],
+      [enemies[2]!, 15],
+    ] as const) {
+      let wins = 0;
+      for (const first of rolls) {
+        for (const second of rolls) {
+          const damage = [first, second].reduce(
+            (sum, roll) => sum + Math.max(0, computeDamage(enemy.funcOpp!, roll, step.state.chara)),
+            0,
+          );
+          if (damage >= 4) wins++;
         }
       }
-      return escapes;
-    };
+      expect(wins).toBe(winningPairs);
+      expect(wins / (36 * 36)).toBeLessThan(0.1);
+    }
+    const topHits = rolls.filter(
+      (roll) => computeDamage(enemies[0]!.funcOpp!, roll, step.state.chara) > 0,
+    ).length;
+    expect(topHits).toBe(1);
+    const oneSeries = (topHits / rolls.length) ** 3;
+    expect(1 - (1 - oneSeries) ** 2).toBeCloseTo(0.00004286648);
+  });
 
-    expect(countEscapes('730', '葉の茂みに身を隠す')).toBe(5);
-    expect(countEscapes('730', '見通しのよい傾斜を駆け下りる')).toBe(3);
-    expect(countEscapes('734', '枝の裏側にぶら下がって、手繰って進む', 8)).toBe(6);
-    expect(countEscapes('734', '枝の裏側にぶら下がって、手繰って進む', 7)).toBe(2);
+  it('provides all testimony and exactly one consistent ranking', () => {
+    const { engine, step } = setup('720', ['f101', 'f102', 'f103', 'f104']);
+    const names = ['アムシ', 'カムシ', 'サムシ', 'タムシ', 'ナムシ'];
+    const statements = [
+      'ナムシは2位だな',
+      'タムシは2位だぜ',
+      'カムシは2位だったよ',
+      'サムシは3位ですよ',
+      'プププ…',
+    ];
+    for (const [i, name] of names.entries()) {
+      const talk = choose(engine, step, `${name}の話を聞く`);
+      expect(engine.view(talk.state, talk.global).markdown).toContain(statements[i]);
+      expect(choose(engine, talk, '虫たちの前に戻る').state.scene).toBe('720');
+    }
+    const permutations = (items: string[]): string[][] =>
+      items.length
+        ? items.flatMap((item) =>
+            permutations(items.filter((x) => x !== item)).map((p) => [item, ...p]),
+          )
+        : [[]];
+    const claims = [
+      ['アムシ', 'ナムシ', 2],
+      ['カムシ', 'タムシ', 2],
+      ['サムシ', 'カムシ', 2],
+      ['タムシ', 'サムシ', 3],
+    ] as const;
+    const solutions = permutations(names).filter((order) =>
+      claims.every(
+        ([speaker, target, rank]) =>
+          (order.indexOf(target) + 1 === rank) === order.indexOf(speaker) < order.indexOf(target),
+      ),
+    );
+    expect(solutions).toEqual([['カムシ', 'タムシ', 'サムシ', 'ナムシ', 'アムシ']]);
+    const hint = choose(engine, step, '考える手掛かりを聞く');
+    expect(choose(engine, hint, 'もう少し助言を聞く').state.scene).toBe('729');
+  });
+
+  it('charges each wrong answer, permits retry, and treats HP zero as ordinary death', () => {
+    for (const name of ['アムシ', 'サムシ', 'タムシ', 'ナムシ']) {
+      const { engine, step } = setup('720', ['f104']);
+      step.state.chara.hp = 8;
+      step.state.chara.mp = 3;
+      const incorrect = follow(engine, structuredClone(step), ['虫王を選ぶ', name]);
+      expect(incorrect.state.chara.hp).toBe(1);
+      expect(incorrect.state.chara.mp).toBe(-4);
+      expect(choose(engine, incorrect, 'もう一度考える').state.scene).toBe('720');
+      expect(choose(engine, incorrect, '幹へ戻る').state.scene).toBe('700');
+
+      step.state.chara.hp = 7;
+      const fatal = follow(engine, step, ['虫王を選ぶ', name]);
+      expect(fatal.state.chara.hp).toBe(0);
+      const choices = engine.view(fatal.state, fatal.global).choices.map((choice) => choice.label);
+      expect(choices).toEqual(['力尽きた']);
+      const ending = choose(engine, fatal, '力尽きた');
+      expect(ending.state.isEnded).toBe(true);
+      expect(ending.state.scene).toBe('9600');
+    }
+  });
+
+  it('does not undo a fatal wrong answer when a scene bonus restores HP', () => {
+    const { engine, step } = setup('721', ['f104'], () => 0);
+    step.state.chara.hp = 7;
+    step.state.bonus = 'gi08';
+    const fatal = choose(engine, step, 'アムシ');
+    expect(fatal.state.chara.hp).toBe(1);
+    expect(choose(engine, fatal, '力尽きた').state.scene).toBe('9600');
+  });
+
+  it('awards the fruit once after a retry and allows delivery to Felis', () => {
+    const { engine, step: initial } = setup('720', [
+      'f42',
+      'f43',
+      'f45',
+      'f101',
+      'f102',
+      'f103',
+      'f104',
+    ]);
+    initial.state.chara.hp = 50;
+    let step = follow(engine, initial, [
+      '虫王を選ぶ',
+      'アムシ',
+      'もう一度考える',
+      '虫王を選ぶ',
+      'カムシ',
+    ]);
+    expect(step.state.items.filter((item) => item === 'i05')).toHaveLength(1);
+    expect(step.global.results.gods).toContain('r57');
+    step = choose(engine, structuredClone(step), '虫たちに礼を言い、広間へ戻る');
+    expect(
+      engine.view(step.state, step.global).choices.map((choice) => choice.label),
+    ).not.toContain('大樹＜ユイターの杖＞の梢');
+    step = follow(engine, step, ['最上層（太陽の神の宮）', '広間へ戻る']);
+    expect(step.state.flags).toContain('f47');
+    expect(step.state.items).not.toContain('i05');
+    expect(
+      engine.view(step.state, step.global).choices.map((choice) => choice.label),
+    ).not.toContain('大樹＜ユイターの杖＞の梢');
+  });
+
+  it.each([
+    ['701', '706'],
+    ['702', '706'],
+    ['703', '706'],
+    ['712', '707'],
+    ['713', '708'],
+  ])('always offers victory and recovery in insect battle %s', (scene, recovery) => {
+    const { engine, step } = setup(scene);
+    for (const [hp, armor] of [
+      [100, 4],
+      [0, 0],
+    ] as const) {
+      step.state.chara.hp = hp;
+      step.state.params.p08 = armor;
+      const choices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
+      expect(choices).toEqual(expect.arrayContaining(['装甲を破った', 'HPが0以下になった']));
+      expect(choose(engine, structuredClone(step), '装甲を破った').state.scene).toBe('722');
+      expect(choose(engine, structuredClone(step), 'HPが0以下になった').state.scene).toBe(recovery);
+    }
+  });
+
+  it('offers recovery during the counterattack before HP reaches zero', () => {
+    const { engine, step } = setup('704');
+    expect(step.state.chara.hp).toBeGreaterThan(0);
+    expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toContain(
+      'HPが0以下になった',
+    );
+    expect(choose(engine, step, 'HPが0以下になった').state.scene).toBe('706');
+  });
+
+  it('preserves poison effects when choosing recovery after both combatants reach zero', () => {
+    const { engine, step: initial } = setup('700');
+    initial.state.chara.hp_m = 100;
+    const battle = follow(engine, initial, ['左の枝へ', '茂みに潜り込む']);
+    battle.state.params.p08 = 0;
+    battle.state.chara.hp = 0;
+    battle.state.chara.state = 'poison';
+    const choices = engine.view(battle.state, battle.global).choices.map((choice) => choice.label);
+    expect(choices).toEqual(expect.arrayContaining(['装甲を破った', 'HPが0以下になった']));
+    const recovered = choose(engine, battle, 'HPが0以下になった');
+    expect(recovered.state.chara.state).toBe('poison');
+    expect(recovered.state.chara.hp).toBe(99);
+    expect(recovered.state.flags).toContain('f102');
   });
 
   it('changes the gods’ reactions when the player returns', () => {
