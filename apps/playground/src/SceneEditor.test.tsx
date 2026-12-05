@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import type { DraftScenario, Scenario } from '@stext/schema';
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SceneEditor } from './SceneEditor.js';
 
@@ -381,6 +389,149 @@ describe('SceneEditor choice conditions', () => {
       target: { value: 'e30' },
     });
     expect(conditionInput.value).toBe('e30');
+  });
+});
+
+describe('SceneEditor choice folding', () => {
+  const dragAt = (
+    type: 'dragOver' | 'drop',
+    target: HTMLElement,
+    clientY: number,
+    dataTransfer: { setData: () => void; effectAllowed: string; dropEffect: string },
+  ) => {
+    const event = createEvent[type](target, { dataTransfer });
+    Object.defineProperty(event, 'clientY', { value: clientY });
+    fireEvent(target, event);
+  };
+
+  const initial: DraftScenario = {
+    ...scenario,
+    scenes: [
+      {
+        ...scenario.scenes[0]!,
+        choices: [
+          { label: '扉を開く', to: ['1'], if: 'f01' },
+          { label: '進む', to: ['2', '3'], if: { flag: 'f02' } },
+          { kind: 'jump', allow: ['4', '5'] },
+          { kind: 'answer', answer: '秘密', to: '6', else: '7' },
+        ],
+      },
+    ],
+  };
+
+  it('folds all kinds into summaries and reopens them without changing the scenario', () => {
+    const onUpdate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={initial} onUpdate={onUpdate} />,
+    );
+    expect(screen.getAllByRole('button', { name: '折り畳み' })).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    const cards = container.querySelectorAll('.pg-choice');
+    expect(cards).toHaveLength(4);
+    expect(cards[0]!.textContent).toContain('通常文言: 扉を開く遷移先: 1条件: f01');
+    expect(cards[1]!.textContent).toContain('ランダム文言: 進む遷移先: 2, 3条件: {"flag":"f02"}');
+    expect(cards[2]!.textContent).toContain('番号入力文言: —遷移先: 4, 5条件: —');
+    expect(cards[3]!.textContent).toContain('文字入力文言: —遷移先: 正解: 6 / 不正解: 7条件: —');
+    expect(cards[3]!.textContent).not.toContain('秘密');
+    expect(within(cards[0] as HTMLElement).queryByRole('textbox')).toBeNull();
+    expect(within(cards[0] as HTMLElement).getAllByRole('button')).toHaveLength(4);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    fireEvent.click(within(cards[1] as HTMLElement).getByRole('button', { name: '開く' }));
+    expect(within(cards[1] as HTMLElement).getByLabelText<HTMLInputElement>('文言').value).toBe(
+      '進む',
+    );
+    fireEvent.click(within(cards[1] as HTMLElement).getByRole('button', { name: '折り畳み' }));
+    fireEvent.click(screen.getByRole('button', { name: 'すべて展開' }));
+    expect(screen.getAllByRole('button', { name: '折り畳み' })).toHaveLength(4);
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps folding with the choice when moving or removing, and expands new choices', () => {
+    const onUpdate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={initial} onUpdate={onUpdate} />,
+    );
+    let cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '折り畳み' }));
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '上へ' }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '下へ' }));
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[0]!).getByLabelText<HTMLInputElement>('文言').value).toBe('進む');
+    expect(within(cards[1]!).getByText('文言: 扉を開く')).toBeTruthy();
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].choices[1].label).toBe('扉を開く');
+
+    fireEvent.click(within(cards[1]!).getByRole('button', { name: '上へ' }));
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[0]!).getByText('文言: 扉を開く')).toBeTruthy();
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '下へ' }));
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: 'この選択肢を削除' }));
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[0]!).getByText('文言: 扉を開く')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '＋ 選択肢' }));
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[3]!).getByLabelText<HTMLInputElement>('文言').value).toBe('次へ');
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '開く' }));
+    expect(within(cards[0]!).getByLabelText<HTMLInputElement>('文言').value).toBe('扉を開く');
+  });
+
+  it('drags a collapsed choice before or after other choices and preserves folding', () => {
+    const onUpdate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={initial} onUpdate={onUpdate} />,
+    );
+    let cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(container.querySelector('.pg-choice-drag')).toBeNull();
+    fireEvent.click(within(cards[0]!).getByRole('button', { name: '折り畳み' }));
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(cards[0]!.querySelector('.pg-choice-drag')!, { dataTransfer });
+    dragAt('dragOver', cards[3]!, 1, dataTransfer);
+    expect(cards[3]!.classList.contains('is-drop-after')).toBe(true);
+    dragAt('drop', cards[3]!, 1, dataTransfer);
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].choices).toEqual([
+      initial.scenes[0]!.choices[1],
+      initial.scenes[0]!.choices[2],
+      initial.scenes[0]!.choices[3],
+      initial.scenes[0]!.choices[0],
+    ]);
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[0]!).getByLabelText<HTMLInputElement>('文言').value).toBe('進む');
+    expect(within(cards[3]!).getByText('文言: 扉を開く')).toBeTruthy();
+
+    fireEvent.dragStart(cards[3]!.querySelector('.pg-choice-drag')!, { dataTransfer });
+    dragAt('dragOver', cards[0]!, -1, dataTransfer);
+    expect(cards[0]!.classList.contains('is-drop-before')).toBe(true);
+    dragAt('drop', cards[0]!, -1, dataTransfer);
+    expect(onUpdate.mock.lastCall?.[0].scenes[0].choices).toEqual(initial.scenes[0]!.choices);
+    cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    expect(within(cards[0]!).getByText('文言: 扉を開く')).toBeTruthy();
+  });
+
+  it('ignores external, cancelled and no-op drops', () => {
+    const onUpdate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={initial} onUpdate={onUpdate} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    const cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    const handle = cards[0]!.querySelector('.pg-choice-drag')!;
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    dragAt('drop', cards[1]!, 1, dataTransfer);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    dragAt('drop', cards[0]!, 1, dataTransfer);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    fireEvent.dragStart(handle, { dataTransfer });
+    dragAt('dragOver', cards[1]!, -1, dataTransfer);
+    expect(cards[1]!.classList.contains('is-drop-before')).toBe(true);
+    fireEvent.dragEnd(handle, { dataTransfer });
+    expect(cards[1]!.classList.contains('is-drop-before')).toBe(false);
+    dragAt('drop', cards[1]!, 1, dataTransfer);
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 });
 

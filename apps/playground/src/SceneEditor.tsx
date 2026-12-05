@@ -9,7 +9,7 @@ import {
   type DraftScenario as Scenario,
   type DraftScene as Scene,
 } from '@stext/schema';
-import { useState } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import {
   Field,
   SelectField,
@@ -174,6 +174,28 @@ export function SceneEditor({
 }: SceneEditorProps) {
   const [newId, setNewId] = useState(scene.id);
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [collapsedChoices, setCollapsedChoices] = useState<boolean[]>([]);
+  const draggingChoice = useRef<{ index: number; choice: Choice } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ index: number; after: boolean } | null>(null);
+  const finishDrag = () => {
+    draggingChoice.current = null;
+    setDropTarget(null);
+  };
+  const dropChoice = (insertion: number) => {
+    const source = draggingChoice.current;
+    finishDrag();
+    if (!source || scene.choices[source.index] !== source.choice) return;
+    const target = insertion > source.index ? insertion - 1 : insertion;
+    if (target === source.index) return;
+    const choices = [...scene.choices];
+    choices.splice(target, 0, choices.splice(source.index, 1)[0]!);
+    setCollapsedChoices((previous) => {
+      const next = scene.choices.map((_, index) => previous[index] ?? false);
+      next.splice(target, 0, next.splice(source.index, 1)[0]!);
+      return next;
+    });
+    onChange(updateScene(scenario, scene.id, { choices }));
+  };
   const set = (patch: Partial<Scene>, key: string) =>
     onChange(updateScene(scenario, scene.id, patch), `${scene.id}:${key}`);
   const setEffects = (patch: Partial<Effects>, key: string) => {
@@ -241,13 +263,28 @@ export function SceneEditor({
           <HelpButton topic="scene.choices" />
           <button
             type="button"
-            onClick={() =>
+            disabled={scene.choices.length === 0}
+            onClick={() => setCollapsedChoices(scene.choices.map(() => true))}
+          >
+            すべて折り畳み
+          </button>
+          <button
+            type="button"
+            disabled={scene.choices.length === 0}
+            onClick={() => setCollapsedChoices([])}
+          >
+            すべて展開
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCollapsedChoices((previous) => previous.slice(0, scene.choices.length));
               onChange(
                 updateScene(scenario, scene.id, {
                   choices: [...scene.choices, { label: '次へ', to: [scene.id] }],
                 }),
-              )
-            }
+              );
+            }}
           >
             ＋ 選択肢
           </button>
@@ -265,11 +302,66 @@ export function SceneEditor({
             key={i}
             scenario={scenario}
             choice={c}
+            collapsed={collapsedChoices[i] ?? false}
+            dropPosition={dropTarget?.index === i ? (dropTarget.after ? 'after' : 'before') : null}
+            onDragStart={(event) => {
+              draggingChoice.current = { index: i, choice: c };
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', 'choice');
+            }}
+            onDragEnd={finishDrag}
+            onDragOver={(event) => {
+              if (!draggingChoice.current) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              const rect = event.currentTarget.getBoundingClientRect();
+              const after = event.clientY >= rect.top + rect.height / 2;
+              setDropTarget((previous) =>
+                previous?.index === i && previous.after === after ? previous : { index: i, after },
+              );
+            }}
+            onDragLeave={(event) => {
+              if (
+                !(event.relatedTarget instanceof Node) ||
+                !event.currentTarget.contains(event.relatedTarget)
+              ) {
+                setDropTarget((previous) => (previous?.index === i ? null : previous));
+              }
+            }}
+            onDrop={(event) => {
+              if (!draggingChoice.current) return;
+              event.preventDefault();
+              const rect = event.currentTarget.getBoundingClientRect();
+              dropChoice(i + (event.clientY >= rect.top + rect.height / 2 ? 1 : 0));
+            }}
+            onToggle={() =>
+              setCollapsedChoices((previous) => {
+                const next = [...previous];
+                next[i] = !next[i];
+                return next;
+              })
+            }
             onChange={(next) =>
               onChange(updateChoice(scenario, scene.id, i, next), `${scene.id}:choice${i}`)
             }
-            onMove={(d) => onChange(moveChoice(scenario, scene.id, i, d))}
-            onRemove={() => onChange(removeChoice(scenario, scene.id, i))}
+            onMove={(d) => {
+              const target = i + d;
+              if (target < 0 || target >= scene.choices.length) return;
+              setCollapsedChoices((previous) => {
+                const next = scene.choices.map((_, index) => previous[index] ?? false);
+                [next[i], next[target]] = [next[target]!, next[i]!];
+                return next;
+              });
+              onChange(moveChoice(scenario, scene.id, i, d));
+            }}
+            onRemove={() => {
+              setCollapsedChoices((previous) =>
+                scene.choices
+                  .filter((_, index) => index !== i)
+                  .map((_, index) => previous[index < i ? index : index + 1] ?? false),
+              );
+              onChange(removeChoice(scenario, scene.id, i));
+            }}
           />
         ))}
         <TextArea
@@ -587,6 +679,13 @@ function Picker({
 
 type Kind = 'go' | 'random' | 'jump' | 'answer';
 
+const KIND_LABELS: Record<Kind, string> = {
+  go: '通常',
+  random: 'ランダム',
+  jump: '番号入力',
+  answer: '文字入力',
+};
+
 function kindOf(c: Choice): Kind {
   if ('kind' in c) return c.kind;
   return c.to.length > 1 ? 'random' : 'go';
@@ -595,18 +694,49 @@ function kindOf(c: Choice): Kind {
 function ChoiceEditor({
   scenario,
   choice,
+  collapsed,
+  dropPosition,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onToggle,
   onChange,
   onMove,
   onRemove,
 }: {
   scenario: Scenario;
   choice: Choice;
+  collapsed: boolean;
+  dropPosition: 'before' | 'after' | null;
+  onDragStart: (event: DragEvent<HTMLSpanElement>) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragEvent<HTMLDivElement>) => void;
+  onDragLeave: (event: DragEvent<HTMLDivElement>) => void;
+  onDrop: (event: DragEvent<HTMLDivElement>) => void;
+  onToggle: () => void;
   onChange: (c: Choice) => void;
   onMove: (delta: number) => void;
   onRemove: () => void;
 }) {
   const kind = kindOf(choice);
   const sceneIds = scenario.scenes.map((s) => s.id);
+  const label = 'label' in choice ? choice.label : '';
+  const destination =
+    'kind' in choice
+      ? choice.kind === 'jump'
+        ? fromList(choice.allow)
+        : `正解: ${choice.to || '—'} / 不正解: ${choice.else || '—'}`
+      : fromList(choice.to);
+  const condition =
+    'if' in choice
+      ? typeof choice.if === 'string'
+        ? choice.if
+        : choice.if
+          ? JSON.stringify(choice.if)
+          : ''
+      : '';
   const setKind = (k: Kind) => {
     const target =
       'kind' in choice ? (choice.kind === 'jump' ? choice.allow[0] : choice.to) : choice.to[0];
@@ -621,20 +751,48 @@ function ChoiceEditor({
   };
 
   return (
-    <div className="pg-choice">
+    <div
+      className={`pg-choice${dropPosition ? ` is-drop-${dropPosition}` : ''}`}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <div className="pg-choice-head">
-        <select
-          value={kind}
-          onChange={(e) => setKind(e.target.value as Kind)}
-          aria-label="選択肢の種類"
-        >
-          <option value="go">通常</option>
-          <option value="random">ランダム</option>
-          <option value="jump">番号入力</option>
-          <option value="answer">文字入力</option>
-        </select>
-        <HelpButton topic="choice.kind" />
-        <span className="pg-spacer" />
+        {collapsed ? (
+          <>
+            <span
+              className="pg-choice-drag"
+              draggable
+              aria-hidden="true"
+              title="ドラッグして並べ替え"
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+            >
+              ⋮⋮
+            </span>
+            <div className="pg-choice-summary">
+              <strong>{KIND_LABELS[kind]}</strong>
+              <span title={`文言: ${label || '—'}`}>文言: {label || '—'}</span>
+              <span title={`遷移先: ${destination || '—'}`}>遷移先: {destination || '—'}</span>
+              <span title={`条件: ${condition || '—'}`}>条件: {condition || '—'}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <select
+              value={kind}
+              onChange={(e) => setKind(e.target.value as Kind)}
+              aria-label="選択肢の種類"
+            >
+              <option value="go">通常</option>
+              <option value="random">ランダム</option>
+              <option value="jump">番号入力</option>
+              <option value="answer">文字入力</option>
+            </select>
+            <HelpButton topic="choice.kind" />
+            <span className="pg-spacer" />
+          </>
+        )}
         <button type="button" onClick={() => onMove(-1)} aria-label="上へ">
           ↑
         </button>
@@ -644,92 +802,103 @@ function ChoiceEditor({
         <button type="button" onClick={onRemove} aria-label="この選択肢を削除">
           ✕
         </button>
+        <button type="button" onClick={onToggle} aria-expanded={!collapsed}>
+          {collapsed ? '開く' : '折り畳み'}
+        </button>
       </div>
-      {'kind' in choice && choice.kind === 'jump' ? (
-        <TextField
-          label="移動できる番号"
-          help="choice.jump"
-          value={fromList(choice.allow)}
-          onChange={(v) => onChange({ ...choice, allow: toList(v) })}
-          wide
-        />
-      ) : 'kind' in choice && choice.kind === 'answer' ? (
-        <div className="pg-grid">
-          <TextField
-            label="正解"
-            help="choice.answer"
-            value={choice.answer}
-            onChange={(v) => onChange({ ...choice, answer: v })}
-          />
-          <TextField
-            label="正解のとき"
-            help="choice.answer"
-            value={choice.to}
-            onChange={(v) => onChange({ ...choice, to: v })}
-          />
-          <TextField
-            label="不正解のとき"
-            help="choice.answer"
-            value={choice.else}
-            onChange={(v) => onChange({ ...choice, else: v })}
-          />
-        </div>
-      ) : (
+      {!collapsed && (
         <>
-          <div className="pg-grid">
+          {'kind' in choice && choice.kind === 'jump' ? (
             <TextField
-              label="文言"
-              help="choice.label"
-              value={choice.label}
-              onChange={(v) => onChange({ ...choice, label: v })}
+              label="移動できる番号"
+              help="choice.jump"
+              value={fromList(choice.allow)}
+              onChange={(v) => onChange({ ...choice, allow: toList(v) })}
               wide
             />
-            <TextField
-              label={kind === 'random' ? '遷移先（ランダム）' : '遷移先'}
-              help="choice.to"
-              value={fromList(choice.to)}
-              onChange={(v) => onChange({ ...choice, to: toList(v).length ? toList(v) : [''] })}
-            />
-            {kind === 'random' && (
+          ) : 'kind' in choice && choice.kind === 'answer' ? (
+            <div className="pg-grid">
               <TextField
-                label="結果を保持する日数"
-                help="choice.randomCacheDays"
-                value={choice.randomCacheDays}
-                onChange={(v) =>
-                  onChange({
-                    ...choice,
-                    randomCacheDays: Number(v) > 0 ? Number(v) : undefined,
-                  } as Choice)
-                }
+                label="正解"
+                help="choice.answer"
+                value={choice.answer}
+                onChange={(v) => onChange({ ...choice, answer: v })}
               />
-            )}
-          </div>
-          <ConditionField
-            scenario={scenario}
-            value={
-              typeof choice.if === 'string' ? choice.if : choice.if ? JSON.stringify(choice.if) : ''
-            }
-            onChange={(v) => onChange({ ...choice, if: v === '' ? undefined : v } as Choice)}
-          />
+              <TextField
+                label="正解のとき"
+                help="choice.answer"
+                value={choice.to}
+                onChange={(v) => onChange({ ...choice, to: v })}
+              />
+              <TextField
+                label="不正解のとき"
+                help="choice.answer"
+                value={choice.else}
+                onChange={(v) => onChange({ ...choice, else: v })}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="pg-grid">
+                <TextField
+                  label="文言"
+                  help="choice.label"
+                  value={choice.label}
+                  onChange={(v) => onChange({ ...choice, label: v })}
+                  wide
+                />
+                <TextField
+                  label={kind === 'random' ? '遷移先（ランダム）' : '遷移先'}
+                  help="choice.to"
+                  value={fromList(choice.to)}
+                  onChange={(v) => onChange({ ...choice, to: toList(v).length ? toList(v) : [''] })}
+                />
+                {kind === 'random' && (
+                  <TextField
+                    label="結果を保持する日数"
+                    help="choice.randomCacheDays"
+                    value={choice.randomCacheDays}
+                    onChange={(v) =>
+                      onChange({
+                        ...choice,
+                        randomCacheDays: Number(v) > 0 ? Number(v) : undefined,
+                      } as Choice)
+                    }
+                  />
+                )}
+              </div>
+              <ConditionField
+                scenario={scenario}
+                value={
+                  typeof choice.if === 'string'
+                    ? choice.if
+                    : choice.if
+                      ? JSON.stringify(choice.if)
+                      : ''
+                }
+                onChange={(v) => onChange({ ...choice, if: v === '' ? undefined : v } as Choice)}
+              />
+              <TextField
+                label="選んだときに唱える魔法（星を消費）"
+                help="choice.cast"
+                value={fromList(choice.cast)}
+                onChange={(v) =>
+                  onChange({ ...choice, cast: toList(v).length ? toList(v) : undefined })
+                }
+                placeholder="HEAL"
+                wide
+              />
+            </>
+          )}
           <TextField
-            label="選んだときに唱える魔法（星を消費）"
-            help="choice.cast"
-            value={fromList(choice.cast)}
-            onChange={(v) =>
-              onChange({ ...choice, cast: toList(v).length ? toList(v) : undefined })
-            }
-            placeholder="HEAL"
+            label="選択肢の前に出す文章"
+            help="choice.before"
+            value={choice.before}
+            onChange={(v) => onChange({ ...choice, before: v || undefined } as Choice)}
             wide
           />
         </>
       )}
-      <TextField
-        label="選択肢の前に出す文章"
-        help="choice.before"
-        value={choice.before}
-        onChange={(v) => onChange({ ...choice, before: v || undefined } as Choice)}
-        wide
-      />
     </div>
   );
 }
