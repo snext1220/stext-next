@@ -1,8 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { describe, expect, it, vi } from 'vitest';
+import { newGameState } from '@stext/core';
 import { validateScenario, validateScenarioDraft, type DraftScenario } from '@stext/schema';
 import { emptyScenario } from './model.js';
 import type { LocalResource } from './resources.js';
+import { loadExportSnapshot, saveScenario, writePreviewSave } from './store-persistence.js';
 import {
   createScenarioArchive,
   findMissingResources,
@@ -25,6 +28,36 @@ function resource(projectId: string, path: string, body: string): LocalResource 
 }
 
 describe('scenario archive', () => {
+  it('does not include preview saves in the backup ZIP or scenario JSON', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    try {
+      const scenario = emptyScenario('バックアップ');
+      scenario.meta.id = 'backup';
+      await saveScenario('project-1', scenario);
+      const state = newGameState(() => 0);
+      state.chara.name = '試遊のセーブだけの名前';
+      await writePreviewSave(
+        'project-1',
+        {
+          projectId: 'project-1',
+          savedAt: '2026-11-09T12:00:00Z',
+          scenarioJson: JSON.stringify(scenario),
+          state,
+        },
+        null,
+      );
+      const snapshot = await loadExportSnapshot('project-1');
+      const blob = await createScenarioArchive('project-1', snapshot.scenario, snapshot.resources);
+      const entries = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+      expect(Object.keys(entries)).toEqual(['backup/scenario.json']);
+      const json = strFromU8(entries['backup/scenario.json']!);
+      expect(JSON.parse(json)).toEqual(scenario);
+      expect(json).not.toContain('試遊のセーブだけの名前');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('imports the standard archive and preserves drafts and unreferenced media', async () => {
     const scenario: DraftScenario = {
       ...emptyScenario(),

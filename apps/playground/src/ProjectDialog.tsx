@@ -30,7 +30,7 @@ export function ProjectDialog({
   const removeProject = async (project: ProjectSummary) => {
     if (
       !window.confirm(
-        `「${project.title}」を削除しますか？この作品と、作品に登録した素材がこのブラウザーから削除されます。`,
+        `「${project.title}」を削除しますか？この作品と、作品に登録した素材、試遊のセーブデータがこのブラウザーから削除されます。`,
       )
     )
       return;

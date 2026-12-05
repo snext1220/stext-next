@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Blob as NativeBlob } from 'node:buffer';
+import { newGameState } from '@stext/core';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { validateScenario, type DraftScenario } from '@stext/schema';
 import { IDBFactory } from 'fake-indexeddb';
@@ -12,7 +13,7 @@ let useScenarioStore: (typeof import('./store.js'))['useScenarioStore'];
 
 async function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('stext-next-playground', 2);
+    const request = indexedDB.open('stext-next-playground');
     request.onupgradeneeded = () => {
       request.result.createObjectStore('scenarios', { keyPath: 'id' });
       request.result
@@ -292,5 +293,51 @@ describe('draft project recovery', () => {
     await waitFor(async () => {
       expect(await readResources(result.current.projectId)).toEqual([]);
     });
+  });
+
+  it('keeps preview saves per project, rejects concurrent changes, and deletes them with the project', async () => {
+    await seed('active-project', draft(), true);
+    await seed('other-project', draft());
+    const { loadPreviewSave, writePreviewSave, deleteStoredProject } =
+      await import('./store-persistence.js');
+    const state = newGameState(() => 0);
+    const save = {
+      projectId: 'active-project',
+      savedAt: '2026-11-09T12:00:00Z',
+      scenarioJson: JSON.stringify(draft()),
+      state,
+    };
+    const other = { ...save, projectId: 'other-project' };
+    await writePreviewSave('active-project', save, null);
+    await writePreviewSave('other-project', other, null);
+    expect(await loadPreviewSave('active-project')).toEqual(save);
+    expect(await loadPreviewSave('other-project')).toEqual(other);
+    await expect(writePreviewSave('active-project', null, null)).rejects.toThrow('別の画面で変更');
+    expect(await loadPreviewSave('active-project')).toEqual(save);
+    await deleteStoredProject('active-project');
+    expect(await loadPreviewSave('active-project')).toBeNull();
+    expect(await loadPreviewSave('other-project')).toEqual(other);
+    await expect(writePreviewSave('active-project', save, null)).rejects.toThrow(
+      '作品が見つからない',
+    );
+  });
+
+  it('reports corrupt preview saves without deleting them', async () => {
+    await seed('active-project', draft());
+    const { loadPreviewSave } = await import('./store-persistence.js');
+    expect(await loadPreviewSave('active-project')).toBeNull();
+    const db = await database();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('preview-saves', 'readwrite');
+        tx.objectStore('preview-saves').put({ projectId: 'active-project', state: null });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+    await expect(loadPreviewSave('active-project')).rejects.toThrow('形式が不正');
+    await expect(loadPreviewSave('active-project')).rejects.toThrow('形式が不正');
   });
 });

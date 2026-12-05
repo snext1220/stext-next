@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { emptyGlobalState, GLOBAL_SAVE_KEY } from '@stext/core';
+import { emptyGlobalState, GLOBAL_SAVE_KEY, newGameState } from '@stext/core';
 import type { Scenario } from '@stext/schema';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IDBFactory } from 'fake-indexeddb';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyPreviewStartOverrides, TestPlay, type PreviewRun } from './TestPlay.js';
+import { loadPreviewSave, saveScenario, writePreviewSave } from './store-persistence.js';
 
 const scenario: Scenario = {
   format: 'stext/2',
@@ -58,6 +60,7 @@ const stateScenario: Scenario = {
 
 function playProps(scenario: Scenario) {
   return {
+    projectId: 'preview-project',
     scenario,
     startScene: undefined,
     onSceneChange: vi.fn(),
@@ -184,10 +187,191 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('TestPlay', () => {
+  it('saves the current state and restores it without repeating effects or rolling back achievements', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const playable: Scenario = {
+      ...progressScenario,
+      results: [{ id: 'r01', name: '寄り道の実績' }],
+      scenes: progressScenario.scenes.map((scene) =>
+        scene.id === '2' ? { ...scene, effects: { result: 'r01' } } : scene,
+      ),
+    };
+    await saveScenario('preview-project', playable);
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    const { rerender } = render(<RetainedPreview playable={playable} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    fireEvent.click(screen.getByRole('button', { name: /次へ/ }));
+    const savedState = onRunChange.mock.lastCall![0].state;
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    const dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'セーブ' }));
+    await waitFor(() => expect(within(dialog).getByText(/節 1/)).toBeTruthy());
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+
+    rerender(<RetainedPreview playable={playable} startScene="2" onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '現在の状態で§2へ移動' }));
+    expect(onRunChange.mock.lastCall![0].global.results['state-preview']).toContain('r01');
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    const loadDialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(loadDialog).findByRole('button', { name: 'ロード' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const loaded = onRunChange.mock.lastCall![0];
+    expect(loaded.state).toEqual(savedState);
+    expect(loaded.global.results['state-preview']).toContain('r01');
+    expect(loaded.previous).toBeUndefined();
+    expect(screen.queryByRole('button', { name: '直前のシーンからやり直す' })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('試遊パラメーター p01').value).toBe('1');
+  });
+
+  it('loads before starting and warns after edits without applying a missing scene', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await saveScenario('preview-project', progressScenario);
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    const first = render(<RetainedPreview onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    fireEvent.click(screen.getByRole('button', { name: /次へ/ }));
+    const savedState = onRunChange.mock.lastCall![0].state;
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    let dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'セーブ' }));
+    await waitFor(() => expect(within(dialog).getByText(/節 1/)).toBeTruthy());
+    first.unmount();
+
+    const global = { ...emptyGlobalState(), results: { past: ['r01'] } };
+    localStorage.setItem(GLOBAL_SAVE_KEY, JSON.stringify(global));
+    const changed: Scenario = {
+      ...progressScenario,
+      meta: { ...progressScenario.meta, title: '変更後' },
+    };
+    const second = render(<RetainedPreview playable={changed} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'ロード' }));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('古い可能性'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ロード' }));
+    expect(onRunChange.mock.lastCall![0].state).toEqual(savedState);
+    expect(onRunChange.mock.lastCall![0].global.results.past).toEqual(['r01']);
+    expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBe(JSON.stringify(global));
+
+    const missing: Scenario = {
+      ...changed,
+      scenes: changed.scenes.filter((scene) => scene.id !== '1'),
+    };
+    second.rerender(<RetainedPreview playable={missing} onRunChange={onRunChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'ロード' }));
+    expect(within(dialog).getByRole('alert').textContent).toContain(
+      '保存されたシーンがシナリオにありません',
+    );
+    expect(await loadPreviewSave('preview-project')).not.toBeNull();
+  });
+
+  it('resets battle state when loading the same scene', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await saveScenario('preview-project', combatScenario);
+    render(<RetainedPreview playable={combatScenario} />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    let dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'セーブ' }));
+    await waitFor(() => expect(within(dialog).getByText(/節 0/)).toBeTruthy());
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    const enemy = screen.getByRole('region', { name: '敵：魔物' });
+    fireEvent.click(within(enemy).getByRole('button', { name: '攻撃する' }));
+    expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('0');
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'ロード' }));
+    expect(
+      screen.getByRole('region', { name: '敵：魔物' }).querySelector('.enemy-hp b')?.textContent,
+    ).toBe('10');
+  });
+
+  it('applies selected external achievements when loading before a preview starts', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(pastScenario), { status: 200 }),
+    );
+    const savedGlobal = JSON.stringify({ ...emptyGlobalState(), results: { past: ['r01'] } });
+    localStorage.setItem(GLOBAL_SAVE_KEY, savedGlobal);
+    await saveScenario('preview-project', scenario);
+    await writePreviewSave(
+      'preview-project',
+      {
+        projectId: 'preview-project',
+        savedAt: '2026-11-09T12:00:00Z',
+        scenarioJson: JSON.stringify(scenario),
+        state: newGameState(() => 0),
+      },
+      null,
+    );
+    const onRunChange = vi.fn<(run: PreviewRun) => void>();
+    render(
+      <TestPlay
+        {...playProps(scenario)}
+        onRunChange={onRunChange}
+        publishedScenarios={[{ id: 'past', title: '過去の作品' }]}
+        otherScenarioResults={{ past: ['r02'] }}
+      />,
+    );
+    await screen.findByText('過去の作品: 二つ目の実績');
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    const dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'ロード' }));
+    expect(onRunChange.mock.lastCall![0].global.results.past).toEqual(['r01', 'r02']);
+    expect(localStorage.getItem(GLOBAL_SAVE_KEY)).toBe(savedGlobal);
+  });
+
+  it('confirms overwrite and deletion and allows loading after an ending', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await saveScenario('preview-project', progressScenario);
+    const rendered = render(<RetainedPreview />);
+    fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    let dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'セーブ' }));
+    await waitFor(() => expect(within(dialog).getByText(/節 0/)).toBeTruthy());
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+
+    rendered.rerender(<RetainedPreview startScene="4" />);
+    fireEvent.click(screen.getByRole('button', { name: '現在の状態で§4へ移動' }));
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    const load = await within(dialog).findByRole('button', { name: 'ロード' });
+    expect(within(dialog).queryByRole('button', { name: 'セーブ' })).toBeNull();
+    fireEvent.click(load);
+    expect(screen.getByText('開始')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /次へ/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+    dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+    const saveButton = await within(dialog).findByRole('button', { name: 'セーブ' });
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(saveButton);
+    expect((await loadPreviewSave('preview-project'))?.state.scene).toBe('0');
+    fireEvent.click(saveButton);
+    await waitFor(() => expect(within(dialog).getByText(/節 1/)).toBeTruthy());
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(within(dialog).getByRole('button', { name: '削除' }));
+    expect(await loadPreviewSave('preview-project')).not.toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: '削除' }));
+    await waitFor(() => expect(within(dialog).getByText('空き')).toBeTruthy());
+    expect(await loadPreviewSave('preview-project')).toBeNull();
+  });
+
   it('applies a saved global start bonus to the preview without changing the saved global state', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const savedGlobal = JSON.stringify({

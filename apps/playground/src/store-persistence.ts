@@ -1,11 +1,13 @@
+import { readLegacySave, type GameState } from '@stext/core';
 import { validateScenarioDraft, type DraftScenario as Scenario } from '@stext/schema';
 import { emptyScenario } from './model.js';
 import { resourceMimeType, validateResourceFile, type LocalResource } from './resources.js';
 
 const DATABASE_NAME = 'stext-next-playground';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const SCENARIOS_STORE = 'scenarios';
 const RESOURCES_STORE = 'resources';
+const PREVIEW_SAVES_STORE = 'preview-saves';
 const LEGACY_CURRENT_ID = 'current';
 const CURRENT_KEY = 'stext-next:playground:current';
 const CURRENT_PROJECT_KEY = 'stext-next:playground:current-project';
@@ -14,6 +16,13 @@ interface StoredScenario {
   id: string;
   scenario: unknown;
   updatedAt: string;
+}
+
+export interface PreviewSave {
+  projectId: string;
+  savedAt: string;
+  scenarioJson: string;
+  state: GameState;
 }
 
 export interface ProjectSummary {
@@ -53,6 +62,9 @@ function openDatabase(): Promise<IDBDatabase> {
           keyPath: ['projectId', 'path'],
         });
         resources.createIndex('projectId', 'projectId', { unique: false });
+      }
+      if (!request.result.objectStoreNames.contains(PREVIEW_SAVES_STORE)) {
+        request.result.createObjectStore(PREVIEW_SAVES_STORE, { keyPath: 'projectId' });
       }
     };
     request.onsuccess = () => {
@@ -180,11 +192,15 @@ export async function deleteStoredProject(
 ): Promise<void> {
   const database = await openDatabase();
   try {
-    const transaction = database.transaction([SCENARIOS_STORE, RESOURCES_STORE], 'readwrite');
+    const transaction = database.transaction(
+      [SCENARIOS_STORE, RESOURCES_STORE, PREVIEW_SAVES_STORE],
+      'readwrite',
+    );
     const completed = transactionComplete(transaction);
     const scenarios = transaction.objectStore(SCENARIOS_STORE);
     const resources = transaction.objectStore(RESOURCES_STORE);
     scenarios.delete(id);
+    transaction.objectStore(PREVIEW_SAVES_STORE).delete(id);
     if (replacement) {
       scenarios.put({
         id: replacement.id,
@@ -197,6 +213,140 @@ export async function deleteStoredProject(
       for (const key of keys.result) resources.delete(key);
     };
     await completed;
+  } finally {
+    database.close();
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parsePreviewSave(value: unknown, projectId: string): PreviewSave {
+  if (
+    !isRecord(value) ||
+    value.projectId !== projectId ||
+    typeof value.savedAt !== 'string' ||
+    !Number.isFinite(Date.parse(value.savedAt)) ||
+    typeof value.scenarioJson !== 'string' ||
+    !isRecord(value.state) ||
+    !isRecord(value.state.chara)
+  )
+    throw new Error('試遊のセーブデータの形式が不正です');
+  const state = value.state;
+  const chara = state.chara;
+  if (!isRecord(chara)) throw new Error('試遊のセーブデータの形式が不正です');
+  const stringFields = ['name', 'title', 'job', 'state'] as const;
+  const numberFields = [
+    'stone_scene',
+    'forget_scene',
+    'hp_m',
+    'hp',
+    'mp_m',
+    'mp',
+    'str_i',
+    'str',
+    'int_i',
+    'int',
+    'dex_i',
+    'dex',
+    'krm_i',
+    'krm',
+    'free1',
+    'free2',
+    'free3',
+  ] as const;
+  const strings = (item: unknown) =>
+    Array.isArray(item) && item.every((entry: unknown) => typeof entry === 'string');
+  if (
+    !stringFields.every((key) => typeof chara[key] === 'string') ||
+    !numberFields.every((key) => typeof chara[key] === 'number' && Number.isFinite(chara[key])) ||
+    (chara.poison_scene !== undefined &&
+      (typeof chara.poison_scene !== 'number' || !Number.isFinite(chara.poison_scene))) ||
+    typeof chara.race !== 'string' ||
+    !['FIGHTER', 'WIZARD', 'DWARF', 'ELF'].includes(chara.race) ||
+    typeof chara.sex !== 'string' ||
+    !['MALE', 'FEMALE'].includes(chara.sex) ||
+    typeof chara.age !== 'string' ||
+    !['YOUNG', 'ADULT', 'OLD'].includes(chara.age) ||
+    !Array.isArray(state.stars) ||
+    state.stars.length !== 7 ||
+    !state.stars.every((n: unknown) => typeof n === 'number' && Number.isFinite(n)) ||
+    !strings(state.items) ||
+    !strings(state.flags) ||
+    !isRecord(state.params) ||
+    !Object.values(state.params).every(
+      (item) => typeof item === 'string' || (typeof item === 'number' && Number.isFinite(item)),
+    ) ||
+    typeof state.memos !== 'string' ||
+    typeof state.bgm !== 'string' ||
+    typeof state.ellapsed_scene !== 'number' ||
+    !Number.isFinite(state.ellapsed_scene) ||
+    (typeof state.scene !== 'string' &&
+      !(typeof state.scene === 'number' && Number.isFinite(state.scene))) ||
+    (state.bonus !== undefined && typeof state.bonus !== 'string') ||
+    state.isEnded !== false
+  )
+    throw new Error('試遊のセーブデータの形式が不正です');
+  return {
+    projectId,
+    savedAt: value.savedAt,
+    scenarioJson: value.scenarioJson,
+    state: readLegacySave(JSON.stringify(state)),
+  };
+}
+
+export async function loadPreviewSave(projectId: string): Promise<PreviewSave | null> {
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(PREVIEW_SAVES_STORE, 'readonly');
+    const completed = transactionComplete(transaction);
+    const [value] = await Promise.all([
+      requestResult<unknown>(transaction.objectStore(PREVIEW_SAVES_STORE).get(projectId)),
+      completed,
+    ]);
+    return value === undefined ? null : parsePreviewSave(value, projectId);
+  } finally {
+    database.close();
+  }
+}
+
+export async function writePreviewSave(
+  projectId: string,
+  save: PreviewSave | null,
+  expected: PreviewSave | null,
+): Promise<void> {
+  const parsed = save ? parsePreviewSave(save, projectId) : null;
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction([SCENARIOS_STORE, PREVIEW_SAVES_STORE], 'readwrite');
+    const completed = transactionComplete(transaction);
+    const project = transaction.objectStore(SCENARIOS_STORE).get(projectId);
+    let failure: string | null = null;
+    project.onsuccess = () => {
+      if (!project.result) {
+        failure = '作品が見つからないためセーブデータを更新できません';
+        transaction.abort();
+        return;
+      }
+      const store = transaction.objectStore(PREVIEW_SAVES_STORE);
+      const current = store.get(projectId);
+      current.onsuccess = () => {
+        if (JSON.stringify(current.result ?? null) !== JSON.stringify(expected)) {
+          failure = 'セーブデータが別の画面で変更されました。画面を開き直してください';
+          transaction.abort();
+          return;
+        }
+        if (parsed) store.put(parsed);
+        else store.delete(projectId);
+      };
+    };
+    try {
+      await completed;
+    } catch (error) {
+      if (failure) throw new Error(failure, { cause: error });
+      throw error;
+    }
   } finally {
     database.close();
   }

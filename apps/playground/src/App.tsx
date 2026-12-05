@@ -969,6 +969,7 @@ export function App() {
             {tab === 'play' && playable?.ok && (
               <TestPlay
                 key={store.projectId}
+                projectId={store.projectId}
                 audioEnabled={previewAudioEnabled}
                 onAudioEnabledChange={setPreviewAudioEnabled}
                 scenario={playable.scenario}

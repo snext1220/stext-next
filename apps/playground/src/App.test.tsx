@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { strToU8, zipSync } from 'fflate';
@@ -330,6 +331,42 @@ it('opens an unfinished saved work, reports problems, and allows correction befo
   fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
   expect(screen.queryByText(/データ形式に問題/)).toBeNull();
   expect(screen.getByRole('button', { name: '最初から試遊' })).toBeTruthy();
+});
+
+it('reloads a saved preview after reopening the project and synchronizes scene selection', async () => {
+  await seedProjects([
+    {
+      ...emptyScenario('試遊のセーブ'),
+      params: [{ id: 'p01', initial: 0 }],
+      scenes: [
+        { id: '0', text: '出発', choices: [{ label: '森へ', to: ['1'] }] },
+        { id: '1', text: '森の中', effects: { params: ['p01:1'] }, choices: [] },
+      ],
+    },
+  ]);
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const { App } = await import('./App.js');
+  const first = render(<App />);
+  await screen.findByDisplayValue('試遊のセーブ');
+  fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
+  fireEvent.click(screen.getByRole('button', { name: '最初から試遊' }));
+  fireEvent.click(screen.getByRole('button', { name: /森へ/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+  let dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'セーブ' }));
+  await waitFor(() => expect(within(dialog).getByText(/節 1/)).toBeTruthy());
+  first.unmount();
+
+  render(<App />);
+  await screen.findByDisplayValue('試遊のセーブ');
+  fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
+  fireEvent.click(screen.getByRole('button', { name: 'セーブ／ロード' }));
+  dialog = screen.getByRole('dialog', { name: '試遊のセーブ／ロード' });
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'ロード' }));
+  expect(screen.getByText('森の中')).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>('試遊パラメーター p01').value).toBe('1');
+  expect(screen.getByLabelText<HTMLSelectElement>('編集するシーン').value).toBe('1');
 });
 
 it('resumes preview after editing without repeating effects, and discards it on project switches', async () => {

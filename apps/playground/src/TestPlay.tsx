@@ -25,6 +25,7 @@ import {
 } from '@stext/ui';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { bgmUrl, charaImageUrl, imageUrl, SCENARIO_BASE, seUrl } from './config.js';
+import { PreviewSaveDialog } from './PreviewSaveDialog.js';
 import { localAudioPath } from './resources.js';
 
 function usePreviewAudio(
@@ -126,10 +127,8 @@ export function emptyPreviewStartOverrides(scenario: DraftScenario): PreviewStar
   };
 }
 
-/**
- * 試遊：進行状態は親画面に保持し、作品やプレイヤーのセーブデータには保存しない。
- */
 export function TestPlay({
+  projectId,
   scenario,
   startScene,
   onSceneChange,
@@ -148,6 +147,7 @@ export function TestPlay({
   audioEnabled,
   onAudioEnabledChange,
 }: {
+  projectId: string;
   scenario: Scenario;
   startScene: string | undefined;
   onSceneChange: (scene: string | undefined) => void;
@@ -185,6 +185,8 @@ export function TestPlay({
   const groupMode = engine.bgmMode === 'group';
   const [run, setLocalRun] = useState<PreviewRun | null>(initialRun);
   const [error, setError] = useState<string | null>(null);
+  const [saveDialog, setSaveDialog] = useState(false);
+  const closeSaveDialog = useCallback(() => setSaveDialog(false), []);
   const [editingStatus, setEditingStatus] = useState(false);
   const [editingResultScenarioId, setEditingResultScenarioId] = useState(
     () => Object.keys(otherScenarioResults)[0] ?? '',
@@ -372,49 +374,52 @@ export function TestPlay({
     setResultCatalogRetry((version) => version + 1);
   };
 
+  const makePreviewGlobal = () => {
+    const selectedResults = Object.entries(otherScenarioResults).filter(
+      ([, resultIds]) => resultIds.length > 0,
+    );
+    for (const [sourceId, resultIds] of selectedResults) {
+      const catalog = resultCatalogFor(sourceId);
+      const sourceName =
+        publishedScenarios.find((entry) => entry.id === sourceId)?.title ?? sourceId;
+      if (catalog?.status !== 'loaded') {
+        const detail =
+          catalog?.status === 'error'
+            ? catalog.message
+            : (scenarioIndexError ?? '候補の読み込みが終わるまでお待ちください。');
+        throw new Error(`他シナリオ「${sourceName}」の実績を確認できません。${detail}`);
+      }
+      const missing = resultIds.filter(
+        (resultId) => !catalog.results.some((result) => result.id === resultId),
+      );
+      if (missing.length > 0) {
+        throw new Error(
+          `他シナリオ「${sourceName}」の実績 ${missing.join('、')} は候補にありません。設定から解除してください。`,
+        );
+      }
+    }
+
+    const rawGlobal = localStorage.getItem(GLOBAL_SAVE_KEY);
+    const savedGlobal = rawGlobal ? readLegacyGlobal(rawGlobal) : emptyGlobalState();
+    const global: GlobalState = {
+      ...savedGlobal,
+      items: [...savedGlobal.items],
+      results: Object.fromEntries(
+        Object.entries(savedGlobal.results).map(([scenarioId, resultIds]) => [
+          scenarioId,
+          [...resultIds],
+        ]),
+      ),
+    };
+    for (const [sourceId, resultIds] of selectedResults) {
+      global.results[sourceId] = [...new Set([...(global.results[sourceId] ?? []), ...resultIds])];
+    }
+    return global;
+  };
+
   const start = (from?: string) => {
     try {
-      const selectedResults = Object.entries(otherScenarioResults).filter(
-        ([, resultIds]) => resultIds.length > 0,
-      );
-      for (const [sourceId, resultIds] of selectedResults) {
-        const catalog = resultCatalogFor(sourceId);
-        const sourceName =
-          publishedScenarios.find((entry) => entry.id === sourceId)?.title ?? sourceId;
-        if (catalog?.status !== 'loaded') {
-          const detail =
-            catalog?.status === 'error'
-              ? catalog.message
-              : (scenarioIndexError ?? '候補の読み込みが終わるまでお待ちください。');
-          throw new Error(`他シナリオ「${sourceName}」の実績を確認できません。${detail}`);
-        }
-        const missing = resultIds.filter(
-          (resultId) => !catalog.results.some((result) => result.id === resultId),
-        );
-        if (missing.length > 0) {
-          throw new Error(
-            `他シナリオ「${sourceName}」の実績 ${missing.join('、')} は候補にありません。設定から解除してください。`,
-          );
-        }
-      }
-
-      const rawGlobal = localStorage.getItem(GLOBAL_SAVE_KEY);
-      const savedGlobal = rawGlobal ? readLegacyGlobal(rawGlobal) : emptyGlobalState();
-      const global: GlobalState = {
-        ...savedGlobal,
-        items: [...savedGlobal.items],
-        results: Object.fromEntries(
-          Object.entries(savedGlobal.results).map(([scenarioId, resultIds]) => [
-            scenarioId,
-            [...resultIds],
-          ]),
-        ),
-      };
-      for (const [sourceId, resultIds] of selectedResults) {
-        global.results[sourceId] = [
-          ...new Set([...(global.results[sourceId] ?? []), ...resultIds]),
-        ];
-      }
+      const global = makePreviewGlobal();
       const character = engine.newCharacter(global);
       if (!groupMode) character.bgm = startOverrides.bgm.trim();
       const itemIds = new Set(scenario.items.map((item) => item.id));
@@ -457,6 +462,16 @@ export function TestPlay({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
+  };
+
+  const loadPreview = (state: GameState) => {
+    if (!scenario.scenes.some((scene) => String(scene.id) === String(state.scene)))
+      throw new Error('保存されたシーンがシナリオにありません');
+    const global = run?.global ?? makePreviewGlobal();
+    pendingSceneScroll.current = true;
+    setRun({ state, global, log: [] }, true);
+    setBattleResetId((version) => version + 1);
+    setError(null);
   };
 
   // シーンを組み立てられないとき（編集中で遷移先がないなど）は、その理由を出す
@@ -806,6 +821,9 @@ export function TestPlay({
         <button type="button" onClick={() => start()}>
           最初から試遊
         </button>
+        <button type="button" onClick={() => setSaveDialog(true)}>
+          セーブ／ロード
+        </button>
         {run?.previous && (
           <button type="button" onClick={retryPrevious}>
             直前のシーンからやり直す
@@ -1078,14 +1096,23 @@ export function TestPlay({
       )}
       {!run && !error && (
         <p className="pg-hint">
-          新しいキャラクターで、編集中のシナリオを遊べます。プレイヤーに保存済みの実績を参照しますが、試遊の結果は保存しません。
+          新しいキャラクターで、編集中のシナリオを遊べます。プレイヤーに保存済みの実績を参照しますが、試遊の実績はプレイヤーに保存しません。
         </p>
       )}
       {run && (
         <p className="pg-hint">
-          試遊の進行状態はタブを切り替えても保持されます。作品の切替や再読み込みで消えます。
+          試遊の進行状態はタブを切り替えても保持されます。作品の切替や再読み込みで消えますが、手動セーブからロードできます。
           ［最初から試遊］と［§…から試遊］は、開始設定を使って新しく始めます。
         </p>
+      )}
+      {saveDialog && (
+        <PreviewSaveDialog
+          projectId={projectId}
+          scenarioJson={JSON.stringify(scenario)}
+          state={run?.state}
+          onLoad={loadPreview}
+          onClose={closeSaveDialog}
+        />
       )}
       {run && view && (
         <div className="pg-action-layout">

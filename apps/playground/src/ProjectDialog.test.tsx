@@ -58,7 +58,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '「別の作品」を削除' }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith('another'));
     expect(window.confirm).toHaveBeenCalledWith(
-      '「別の作品」を削除しますか？この作品と、作品に登録した素材がこのブラウザーから削除されます。',
+      '「別の作品」を削除しますか？この作品と、作品に登録した素材、試遊のセーブデータがこのブラウザーから削除されます。',
     );
 
     fireEvent.click(screen.getByRole('button', { name: '「編集中の作品」を削除' }));
