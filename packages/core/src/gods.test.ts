@@ -1227,11 +1227,11 @@ describe('新・天の神々たち', () => {
       '落ちた実を追う',
       '窪みを調べる',
       '外の実を一緒に運ぶ',
-      '動かずに待つ',
+      'めくれる葉の端を押さえ、足場を広げる',
       '虫と一緒に実を押す',
       '窪みを見る',
       '果実を一つ分けてほしいと伝える',
-      '虫たちの様子を待つ',
+      '手を引き、仲間たちの様子を見守る',
       '差し出された実を受け取る',
       '虫たちに礼を言い、広間へ戻る',
       '最上層（太陽の神の宮）',
@@ -1651,11 +1651,11 @@ describe('新・天の神々たち', () => {
       '落ちた実を追う',
       '窪みを調べる',
       '外の実を一緒に運ぶ',
-      '動かずに待つ',
+      'めくれる葉の端を押さえ、足場を広げる',
       '虫と一緒に実を押す',
       '窪みを見る',
       '果実を一つ分けてほしいと伝える',
-      '虫たちの様子を待つ',
+      '手を引き、仲間たちの様子を見守る',
       '差し出された実を受け取る',
       '虫たちに礼を言い、広間へ戻る',
     ]);
@@ -1676,20 +1676,23 @@ describe('新・天の神々たち', () => {
     step = choose(engine, step, '窪みへ戻る');
     step = choose(engine, step, '外の実を一緒に運ぶ');
 
+    const taskChoices = engine.view(step.state, step.global).choices.map((choice) => choice.label);
+    expect(taskChoices).toContain('めくれる葉の端を押さえ、足場を広げる');
+    expect(taskChoices).not.toContain('動かずに待つ');
     const hp = step.state.chara.hp;
     step = choose(engine, step, 'かまわず実を押す');
     expect(step.state.scene).toBe('704');
     expect(step.state.chara.hp).toBe(hp);
     expect(step.state.flags).not.toContain('f100');
     step = choose(engine, step, 'もう一度様子を見る');
-    step = choose(engine, step, '動かずに待つ');
+    step = choose(engine, step, 'めくれる葉の端を押さえ、足場を広げる');
     step = choose(engine, step, '窪みへ戻る');
     expect(step.state.scene).toBe('1142');
     expect(step.state.flags).not.toContain('f100');
 
     step = follow(engine, step, [
       '外の実を一緒に運ぶ',
-      '動かずに待つ',
+      'めくれる葉の端を押さえ、足場を広げる',
       '虫と一緒に実を押す',
       '窪みを見る',
     ]);
@@ -1711,7 +1714,7 @@ describe('新・天の神々たち', () => {
     expect(step.state.scene).toBe('707');
     expect(step.state.chara.hp).toBe(hp);
     step = choose(engine, step, 'もう一度頼む');
-    step = choose(engine, step, '虫たちの様子を待つ');
+    step = choose(engine, step, '手を引き、仲間たちの様子を見守る');
     expect(engine.view(step.state, step.global).markdown).toContain('二回');
     step = choose(engine, step, '窪みへ戻る');
     expect(step.state.scene).toBe('1142');
@@ -1758,11 +1761,11 @@ describe('新・天の神々たち', () => {
 
     step = follow(engine, step, [
       '外の実を一緒に運ぶ',
-      '動かずに待つ',
+      'めくれる葉の端を押さえ、足場を広げる',
       '虫と一緒に実を押す',
       '窪みを見る',
       '果実を一つ分けてほしいと伝える',
-      '虫たちの様子を待つ',
+      '手を引き、仲間たちの様子を見守る',
       '差し出された実を受け取る',
     ]);
     expect(step.state.items).toContain('i05');
