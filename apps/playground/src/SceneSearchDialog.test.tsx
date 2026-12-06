@@ -79,4 +79,15 @@ describe('SceneSearchDialog', () => {
     fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it('restores focus without scrolling when the dialog closes', () => {
+    const { getByRole } = render(<button type="button">検索を開く</button>);
+    const trigger = getByRole('button', { name: '検索を開く' });
+    trigger.focus();
+    const focus = vi.spyOn(trigger, 'focus');
+    const { unmount } = render(<SceneSearchDialogHarness onSelect={vi.fn()} onClose={vi.fn()} />);
+    unmount();
+    expect(document.activeElement).toBe(trigger);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
 });

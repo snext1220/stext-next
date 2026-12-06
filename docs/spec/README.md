@@ -27,6 +27,7 @@
 | [playground-markdown-editor.md](./playground-markdown-editor.md) | Playground 本文エディターの Markdown 入力補助仕様（実装済み） |
 | [playground-backspace-navigation.md](./playground-backspace-navigation.md) | Playground 編集中の Backspace によるページ離脱の防止仕様（実装済み） |
 | [playground-choice-condition-options.md](./playground-choice-condition-options.md) | Playground 選択肢条件の入力候補拡充仕様（実装済み） |
+| [playground-choice-scene-navigation.md](./playground-choice-scene-navigation.md) | Playground の折り畳んだ選択肢からのシーン移動仕様（実装済み） |
 | [playground-large-scenario-performance.md](./playground-large-scenario-performance.md) | Playground 大規模シナリオの入力応答改善仕様（第1〜3段階実装済み、追加の入力・描画改善は後続段階） |
 | [playground-authoring-testplay-improvements.md](./playground-authoring-testplay-improvements.md) | Issue #16 のPlayground編集・試遊改善要望（試遊状態簡素化は番外編、承認済み・未実装） |
 | [scenario-zip-merge.md](./scenario-zip-merge.md) | 分冊シナリオ分割・ZIP統合所の仕様 |

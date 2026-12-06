@@ -1,5 +1,6 @@
 import {
   CONDITION_FUNCTIONS,
+  BACK_SCENE_ID,
   MAGIC_NAMES,
   STAT_KEYS,
   parseCondition,
@@ -9,7 +10,7 @@ import {
   type DraftScenario as Scenario,
   type DraftScene as Scene,
 } from '@stext/schema';
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   Field,
   SelectField,
@@ -160,6 +161,7 @@ export interface SceneEditorProps {
   scene: Scene;
   onChange: (next: Scenario, mergeKey?: string) => void;
   onRenamed: (id: string) => void;
+  onNavigate: (id: string) => void;
   onDelete: () => void;
   onAddScene: () => void;
 }
@@ -169,12 +171,31 @@ export function SceneEditor({
   scene,
   onChange,
   onRenamed,
+  onNavigate,
   onDelete,
   onAddScene,
 }: SceneEditorProps) {
   const [newId, setNewId] = useState(scene.id);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [collapsedChoices, setCollapsedChoices] = useState<boolean[]>([]);
+  const [navigationNotice, setNavigationNotice] = useState<{
+    choice: Choice | null;
+    message: string;
+  } | null>(null);
+  const [destinationChoice, setDestinationChoice] = useState<Choice | null>(null);
+  const openDestination = (choice: Choice) => {
+    const candidates = choiceDestinations(choice, scenario);
+    setNavigationNotice(null);
+    if (candidates.length === 0) {
+      setNavigationNotice({ choice, message: '移動先が入力されていません。' });
+    } else if (candidates.length === 1) {
+      const candidate = candidates[0]!;
+      if (candidate.reason) setNavigationNotice({ choice, message: candidate.reason });
+      else onNavigate(candidate.id);
+    } else {
+      setDestinationChoice(choice);
+    }
+  };
   const draggingChoice = useRef<{ index: number; choice: Choice } | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; after: boolean } | null>(null);
   const finishDrag = () => {
@@ -296,12 +317,22 @@ export function SceneEditor({
             ＋ 新しいシーンへ
           </button>
         </div>
+        {scene.choices.length > 0 && (
+          <p className="pg-hint">折り畳んだ選択肢の概要をダブルクリックすると移動先を開けます。</p>
+        )}
+        {navigationNotice?.choice === null && (
+          <p className="pg-hint" role="status">
+            {navigationNotice.message}
+          </p>
+        )}
         {scene.choices.length === 0 && <p className="pg-hint">選択肢がありません。</p>}
         {scene.choices.map((c, i) => (
           <ChoiceEditor
             key={i}
             scenario={scenario}
             choice={c}
+            navigationNotice={navigationNotice?.choice === c ? navigationNotice.message : null}
+            onNavigate={() => openDestination(c)}
             collapsed={collapsedChoices[i] ?? false}
             dropPosition={dropTarget?.index === i ? (dropTarget.after ? 'after' : 'before') : null}
             onDragStart={(event) => {
@@ -364,6 +395,33 @@ export function SceneEditor({
             }}
           />
         ))}
+        {destinationChoice && (
+          <ChoiceDestinationDialog
+            destinations={choiceDestinations(destinationChoice, scenario)}
+            onClose={() => setDestinationChoice(null)}
+            onSelect={(id) => {
+              setDestinationChoice(null);
+              if (!scene.choices.includes(destinationChoice)) {
+                setNavigationNotice({
+                  choice: null,
+                  message: '選択肢が変更されたため、移動先をもう一度確認してください。',
+                });
+                return;
+              }
+              const candidate = choiceDestinations(destinationChoice, scenario).find(
+                (entry) => entry.id === id,
+              );
+              if (!candidate || candidate.reason) {
+                setNavigationNotice({
+                  choice: destinationChoice,
+                  message: candidate?.reason || '移動先が変更されました。',
+                });
+                return;
+              }
+              onNavigate(id);
+            }}
+          />
+        )}
         <TextArea
           label="選択肢の後ろの文章"
           help="scene.afterText"
@@ -679,6 +737,116 @@ function Picker({
 
 type Kind = 'go' | 'random' | 'jump' | 'answer';
 
+interface ChoiceDestination {
+  id: string;
+  labels: string[];
+  summary: string;
+  reason: string | null;
+}
+
+function choiceDestinations(choice: Choice, scenario: Scenario): ChoiceDestination[] {
+  const entries =
+    'kind' in choice
+      ? choice.kind === 'jump'
+        ? choice.allow.map((id) => ({ id, label: '' }))
+        : [
+            { id: choice.to, label: '正解' },
+            { id: choice.else, label: '不正解' },
+          ]
+      : choice.to.map((id) => ({ id, label: '' }));
+  const destinations = new Map<string, ChoiceDestination>();
+  const scenes = new Map<string, Scene>();
+  for (const scene of scenario.scenes) {
+    if (!scenes.has(scene.id)) scenes.set(scene.id, scene);
+  }
+  for (const { id, label } of entries) {
+    const existing = destinations.get(id);
+    if (existing) {
+      if (label) existing.labels.push(label);
+      continue;
+    }
+    const scene = scenes.get(id);
+    const reason = !id.trim()
+      ? '移動先が入力されていません。'
+      : id === BACK_SCENE_ID
+        ? '「戻る」はプレイ中に移動先が決まるため、編集画面からは開けません。'
+        : !scene
+          ? `移動先のシーン「${id}」がありません。`
+          : null;
+    destinations.set(id, {
+      id,
+      labels: label ? [label] : [],
+      summary: scene?.summary || '（サマリーなし）',
+      reason,
+    });
+  }
+  return [...destinations.values()];
+}
+
+function ChoiceDestinationDialog({
+  destinations,
+  onClose,
+  onSelect,
+}: {
+  destinations: ChoiceDestination[];
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeButton.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  return (
+    <div className="pg-dialog-backdrop" onClick={onClose}>
+      <section
+        className="pg-dialog pg-choice-destination-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pg-choice-destination-title"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <header className="pg-dialog-head">
+          <h2 id="pg-choice-destination-title">移動先を選択</h2>
+          <span className="pg-spacer" />
+          <button type="button" ref={closeButton} onClick={onClose}>
+            閉じる
+          </button>
+        </header>
+        <div className="pg-dialog-body">
+          <ul className="pg-scene-search-results">
+            {destinations.map((destination) => (
+              <li key={destination.id}>
+                <button
+                  type="button"
+                  disabled={destination.reason !== null}
+                  onClick={() => onSelect(destination.id)}
+                >
+                  <strong>
+                    {destination.labels.length > 0 && `${destination.labels.join('・')}：`}
+                    {destination.id.trim() ? `§${destination.id}` : '（未入力）'}
+                    {!destination.reason && `：${destination.summary}`}
+                  </strong>
+                  {destination.reason && <span>{destination.reason}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 const KIND_LABELS: Record<Kind, string> = {
   go: '通常',
   random: 'ランダム',
@@ -694,6 +862,8 @@ function kindOf(c: Choice): Kind {
 function ChoiceEditor({
   scenario,
   choice,
+  navigationNotice,
+  onNavigate,
   collapsed,
   dropPosition,
   onDragStart,
@@ -708,6 +878,8 @@ function ChoiceEditor({
 }: {
   scenario: Scenario;
   choice: Choice;
+  navigationNotice: string | null;
+  onNavigate: () => void;
   collapsed: boolean;
   dropPosition: 'before' | 'after' | null;
   onDragStart: (event: DragEvent<HTMLSpanElement>) => void;
@@ -770,7 +942,23 @@ function ChoiceEditor({
             >
               ⋮⋮
             </span>
-            <div className="pg-choice-summary">
+            <div
+              className="pg-choice-summary"
+              role="button"
+              tabIndex={0}
+              aria-label={`${KIND_LABELS[kind]}、文言: ${label || 'なし'}、遷移先: ${destination || 'なし'}、条件: ${condition || 'なし'}。Enter または Space で移動先を開く`}
+              title="ダブルクリックまたは Enter／Space で移動先を開く"
+              onDoubleClick={(event) => {
+                event.currentTarget.focus();
+                onNavigate();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onNavigate();
+                }
+              }}
+            >
               <strong>{KIND_LABELS[kind]}</strong>
               <span title={`文言: ${label || '—'}`}>文言: {label || '—'}</span>
               <span title={`遷移先: ${destination || '—'}`}>遷移先: {destination || '—'}</span>
@@ -806,6 +994,11 @@ function ChoiceEditor({
           {collapsed ? '開く' : '折り畳み'}
         </button>
       </div>
+      {navigationNotice && (
+        <p className="pg-hint" role="status">
+          {navigationNotice}
+        </p>
+      )}
       {!collapsed && (
         <>
           {'kind' in choice && choice.kind === 'jump' ? (

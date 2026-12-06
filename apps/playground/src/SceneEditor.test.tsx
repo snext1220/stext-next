@@ -40,6 +40,7 @@ function EditableSceneEditor({ text }: { text: string }) {
       scene={scene}
       onChange={setCurrent}
       onRenamed={vi.fn()}
+      onNavigate={vi.fn()}
       onDelete={vi.fn()}
       onAddScene={vi.fn()}
     />
@@ -49,9 +50,11 @@ function EditableSceneEditor({ text }: { text: string }) {
 function EditableChoiceSceneEditor({
   initial,
   onUpdate,
+  onNavigate = vi.fn(),
 }: {
   initial: DraftScenario;
   onUpdate?: (next: DraftScenario) => void;
+  onNavigate?: (id: string) => void;
 }) {
   const [current, setCurrent] = useState(initial);
   const scene = current.scenes[0]!;
@@ -64,6 +67,7 @@ function EditableChoiceSceneEditor({
         onUpdate?.(next);
       }}
       onRenamed={vi.fn()}
+      onNavigate={onNavigate}
       onDelete={vi.fn()}
       onAddScene={vi.fn()}
     />
@@ -118,6 +122,7 @@ describe('SceneEditor settings', () => {
       scene,
       onChange: vi.fn(),
       onRenamed: vi.fn(),
+      onNavigate: vi.fn(),
       onDelete: vi.fn(),
       onAddScene: vi.fn(),
     };
@@ -149,6 +154,7 @@ describe('SceneEditor settings', () => {
         scene={scene}
         onChange={onChange}
         onRenamed={vi.fn()}
+        onNavigate={vi.fn()}
         onDelete={vi.fn()}
         onAddScene={vi.fn()}
       />,
@@ -275,6 +281,7 @@ describe('SceneEditor settings', () => {
       scene,
       onChange,
       onRenamed: vi.fn(),
+      onNavigate: vi.fn(),
       onDelete: vi.fn(),
       onAddScene: vi.fn(),
     };
@@ -307,6 +314,7 @@ describe('SceneEditor settings', () => {
         scene={scene}
         onChange={onChange}
         onRenamed={vi.fn()}
+        onNavigate={vi.fn()}
         onDelete={vi.fn()}
         onAddScene={vi.fn()}
       />,
@@ -329,6 +337,7 @@ describe('SceneEditor settings', () => {
         scene={populatedScene}
         onChange={onChange}
         onRenamed={vi.fn()}
+        onNavigate={vi.fn()}
         onDelete={vi.fn()}
         onAddScene={vi.fn()}
       />,
@@ -434,7 +443,7 @@ describe('SceneEditor choice folding', () => {
     expect(cards[3]!.textContent).toContain('文字入力文言: —遷移先: 正解: 6 / 不正解: 7条件: —');
     expect(cards[3]!.textContent).not.toContain('秘密');
     expect(within(cards[0] as HTMLElement).queryByRole('textbox')).toBeNull();
-    expect(within(cards[0] as HTMLElement).getAllByRole('button')).toHaveLength(4);
+    expect(within(cards[0] as HTMLElement).getAllByRole('button')).toHaveLength(5);
     expect(onUpdate).not.toHaveBeenCalled();
 
     fireEvent.click(within(cards[1] as HTMLElement).getByRole('button', { name: '開く' }));
@@ -532,6 +541,177 @@ describe('SceneEditor choice folding', () => {
     expect(cards[1]!.classList.contains('is-drop-before')).toBe(false);
     dragAt('drop', cards[1]!, 1, dataTransfer);
     expect(onUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('SceneEditor choice destination navigation', () => {
+  const base: DraftScenario = {
+    ...scenario,
+    scenes: [
+      {
+        ...scenario.scenes[0]!,
+        choices: [
+          { label: '森へ', to: ['1'] },
+          { label: '同じ先', to: ['1', '1'] },
+          { kind: 'answer', answer: '答え', to: '2', else: '2' },
+          { label: '分岐', to: ['2', '2', 'missing', '90000', ''] },
+          { kind: 'jump', allow: ['1', '2'] },
+          { kind: 'answer', answer: '答え', to: '1', else: '2' },
+          { label: 'なし', to: [] },
+          { label: '未入力', to: [''] },
+          { label: '不明', to: ['missing'] },
+          { label: '戻る', to: ['90000'] },
+        ],
+      },
+      { id: '1', text: '森', summary: '森の入口', choices: [] },
+      { id: '2', text: '先', summary: '森の奥', choices: [] },
+      { id: '90000', text: '予約 ID', choices: [] },
+    ],
+  };
+
+  it('navigates directly to a single distinct target without changing the scenario', () => {
+    const onNavigate = vi.fn();
+    const onUpdate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={base} onNavigate={onNavigate} onUpdate={onUpdate} />,
+    );
+    const cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    fireEvent.doubleClick(within(cards[0]!).getByLabelText('文言'));
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    fireEvent.doubleClick(within(cards[0]!).getByRole('button', { name: /森へ/ }));
+    fireEvent.keyDown(within(cards[1]!).getByRole('button', { name: /同じ先/ }), {
+      key: 'Enter',
+    });
+    fireEvent.keyDown(within(cards[2]!).getByRole('button', { name: /文字入力/ }), { key: ' ' });
+    expect(onNavigate.mock.calls).toEqual([['1'], ['1'], ['2']]);
+    fireEvent.doubleClick(within(cards[0]!).getByRole('button', { name: '上へ' }));
+    fireEvent.doubleClick(cards[0]!.querySelector('.pg-choice-drag')!);
+    expect(onNavigate).toHaveBeenCalledTimes(3);
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('lists distinct destinations and explains invalid entries, with cancellation and focus return', () => {
+    const onNavigate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={base} onNavigate={onNavigate} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    const cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    const summary = within(cards[3]!).getByRole('button', { name: /分岐/ });
+    summary.focus();
+    const focus = vi.spyOn(summary, 'focus');
+    fireEvent.keyDown(summary, { key: 'Enter' });
+    let dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    const candidates = within(dialog).getAllByRole<HTMLButtonElement>('button').slice(1);
+    expect(candidates).toHaveLength(4);
+    expect(candidates[0]!.textContent).toContain('§2：森の奥');
+    expect(candidates[0]!.disabled).toBe(false);
+    expect(candidates[1]!.textContent).toContain('シーン「missing」がありません');
+    expect(candidates[2]!.textContent).toContain('プレイ中に移動先が決まる');
+    expect(candidates[3]!.textContent).toContain('入力されていません');
+    expect(candidates.slice(1).every((candidate) => candidate.disabled)).toBe(true);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(summary);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    fireEvent.doubleClick(summary);
+    dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /§2：森の奥/ }));
+    expect(onNavigate).toHaveBeenCalledWith('2');
+  });
+
+  it('shows jump and answer destinations in order, and reports unavailable single targets', () => {
+    const onNavigate = vi.fn();
+    const { container } = render(
+      <EditableChoiceSceneEditor initial={base} onNavigate={onNavigate} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    const cards = container.querySelectorAll<HTMLElement>('.pg-choice');
+    fireEvent.doubleClick(within(cards[4]!).getByRole('button', { name: /番号入力/ }));
+    let dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .slice(1)
+        .map((button) => button.textContent),
+    ).toEqual(['§1：森の入口', '§2：森の奥']);
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    fireEvent.doubleClick(within(cards[5]!).getByRole('button', { name: /文字入力/ }));
+    dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    expect(within(dialog).getByRole('button', { name: /正解：§1/ })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: /不正解：§2/ })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+
+    for (const [index, notice] of [
+      [6, '入力されていません'],
+      [7, '入力されていません'],
+      [8, 'シーン「missing」がありません'],
+      [9, 'プレイ中に移動先が決まる'],
+    ] as const) {
+      fireEvent.doubleClick(cards[index]!.querySelector('.pg-choice-summary')!);
+      expect(within(cards[index]!).getByRole('status').textContent).toContain(notice);
+    }
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('updates candidate availability if the scenario changes while the dialog is open', () => {
+    const onNavigate = vi.fn();
+    const props = {
+      scenario: base,
+      scene: base.scenes[0]!,
+      onChange: vi.fn(),
+      onRenamed: vi.fn(),
+      onNavigate,
+      onDelete: vi.fn(),
+      onAddScene: vi.fn(),
+    };
+    const { rerender, container } = render(<SceneEditor {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    fireEvent.doubleClick(container.querySelectorAll('.pg-choice-summary')[4]!);
+    const dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    expect(
+      within(dialog).getByRole<HTMLButtonElement>('button', { name: /§2：森の奥/ }).disabled,
+    ).toBe(false);
+    rerender(
+      <SceneEditor
+        {...props}
+        scenario={{ ...base, scenes: base.scenes.filter((s) => s.id !== '2') }}
+      />,
+    );
+    expect(
+      within(dialog).getByRole<HTMLButtonElement>('button', { name: /§2.*ありません/ }).disabled,
+    ).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('uses the first matching scene and refuses navigation if the source choice was removed', () => {
+    const onNavigate = vi.fn();
+    const draft = {
+      ...base,
+      scenes: [...base.scenes, { id: '1', summary: '重複', text: '', choices: [] }],
+    };
+    const props = {
+      scenario: draft,
+      scene: draft.scenes[0]!,
+      onChange: vi.fn(),
+      onRenamed: vi.fn(),
+      onNavigate,
+      onDelete: vi.fn(),
+      onAddScene: vi.fn(),
+    };
+    const { rerender, container } = render(<SceneEditor {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+    fireEvent.doubleClick(container.querySelectorAll('.pg-choice-summary')[4]!);
+    const dialog = screen.getByRole('dialog', { name: '移動先を選択' });
+    const first = within(dialog).getByRole('button', { name: '§1：森の入口' });
+    const changedScene = { ...draft.scenes[0]!, choices: [] };
+    rerender(<SceneEditor {...props} scene={changedScene} />);
+    fireEvent.click(first);
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toContain('選択肢が変更された');
   });
 });
 

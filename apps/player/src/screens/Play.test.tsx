@@ -172,7 +172,8 @@ describe('gods feature demonstrations', () => {
     renderGods('700');
     expect(screen.getByAltText('甲冑虫に囲まれた冒険者と赤い果実のイメージ')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /左の枝へ/ }));
-    fireEvent.click(screen.getByRole('button', { name: /茂みに潜り込む/ }));
+    fireEvent.click(screen.getByRole('button', { name: /枝の上を進む/ }));
+    fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
     expect(screen.getByRole('button', { name: /装甲を破った/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /HPが0以下になった/ })).toBeTruthy();
   });
@@ -181,7 +182,52 @@ describe('gods feature demonstrations', () => {
     renderGods('706', ['f102', 'f103']);
     expect(screen.queryByRole('button', { name: /長老の話を聞く/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /幹へ戻る/ }));
-    expect(screen.getByText(/介抱を終えて幹へ戻ると/)).toBeTruthy();
+    expect(screen.getByText(/幹へ戻ると、ひときわ年を重ねた甲冑虫/)).toBeTruthy();
+  });
+
+  it.each([
+    ['712', '棘を避けて進む', /危ういところで避けた/],
+    ['715', '靄の先へ進む', /HPが10減った/],
+  ])('offers a noncombat experience in %s before meeting the elder', (scene, label, outcome) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    renderGods(scene, scene === '712' ? ['f101', 'f103'] : ['f101', 'f102']);
+    expect(screen.queryByRole('button', { name: '攻撃する' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+    expect(screen.getByText(outcome)).toBeTruthy();
+    expect(screen.queryByText(/その頂点の虫王/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /幹へ戻る/ }));
+    expect(screen.getByText(/その頂点の虫王/)).toBeTruthy();
+  });
+
+  it('keeps the one-time rescue consumed after a saved game is reloaded', () => {
+    const { unmount, scenario: gods } = renderGods('701');
+    fireEvent.click(screen.getByRole('button', { name: /HPが0以下になった/ }));
+    const saved = loadGame('gods');
+    if (!saved) throw new Error('Recovery was not saved');
+    expect(saved.flags).toContain('f101');
+    expect(saved.chara.hp).toBe(Math.floor(saved.chara.hp_m / 2));
+    expect(saved.chara.mp).toBe(Math.floor(saved.chara.mp_m / 2));
+    unmount();
+    render(
+      <Play
+        id="gods"
+        scenario={gods}
+        initial={saved}
+        global={emptyGlobalState()}
+        onGlobal={vi.fn()}
+        audio={new AudioDirector(false)}
+        settings={{ theme: 'system', fontSize: 'medium', fontFamily: 'mincho' }}
+        onSettings={vi.fn()}
+      />,
+    );
+    for (const label of ['幹へ戻る', '左の枝へ', '枝の上を進む']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+    }
+    expect(screen.getByText(/今度こそ命を落とす/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
+    fireEvent.click(screen.getByRole('button', { name: /HPが0以下になった/ }));
+    expect(loadGame('gods')?.isEnded).toBe(true);
+    expect(screen.getByText(/二度目の慈悲は、なかった/)).toBeTruthy();
   });
 
   it('saves armor damage and continues the insect battle after reloading', () => {

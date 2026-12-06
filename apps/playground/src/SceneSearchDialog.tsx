@@ -22,7 +22,7 @@ export function SceneSearchDialog({
     const previousFocus = document.activeElement;
     input.current?.focus();
     return () => {
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
     };
   }, []);
 

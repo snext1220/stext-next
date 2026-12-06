@@ -84,6 +84,13 @@ export function App() {
   const [readingFile, setReadingFile] = useState(false);
   const fileReading = useRef(false);
   const [selected, setSelected] = useState<string | undefined>(() => scenario.scenes[0]?.id);
+  const [sceneScrollRequest, setSceneScrollRequest] = useState(0);
+  const handledSceneScroll = useRef(0);
+  const sideBodyRef = useRef<HTMLDivElement>(null);
+  const selectScene = useCallback((id: string | undefined) => {
+    setSelected(id);
+    setSceneScrollRequest((request) => request + 1);
+  }, []);
   const [previewScene, setPreviewScene] = useState<string>();
   const [previewSetup, setPreviewSetup] = useState<{
     projectId: string | undefined;
@@ -131,6 +138,24 @@ export function App() {
   const preparingSnapshot = zipProgress?.phase === 'preparing' || postPreparing;
   const workspaceLocked = preparingSnapshot || localFile.busy || readingFile;
   const openHelp = useHelp();
+
+  useLayoutEffect(() => {
+    if (
+      tab !== 'scene' ||
+      !store.ready ||
+      store.transitioning ||
+      handledSceneScroll.current === sceneScrollRequest
+    ) {
+      return;
+    }
+    const body = sideBodyRef.current;
+    if (!body) return;
+    handledSceneScroll.current = sceneScrollRequest;
+    body.scrollTop = 0;
+    if (body.scrollHeight <= body.clientHeight && body.getBoundingClientRect().top < 0) {
+      body.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
+  }, [sceneScrollRequest, store.ready, store.transitioning, tab]);
 
   const [combatCheckResult, setCombatCheckResult] = useState<{
     scenario: Scenario;
@@ -311,19 +336,22 @@ export function App() {
   };
   const onFlowSelect = useCallback(
     (id: string) => {
-      setSelected(id);
+      selectScene(id);
       if (tab !== 'play') setTab('scene');
     },
-    [tab],
+    [selectScene, tab],
   );
   const onFlowMove = useCallback((id: string, x: number, y: number) => {
     updateScenarioRef.current(setPosition(scenarioRef.current, id, x, y));
   }, []);
-  const onFlowConnect = useCallback((from: string, to: string) => {
-    updateScenarioRef.current(addChoice(scenarioRef.current, from, to));
-    setSelected(from);
-    setTab('scene');
-  }, []);
+  const onFlowConnect = useCallback(
+    (from: string, to: string) => {
+      updateScenarioRef.current(addChoice(scenarioRef.current, from, to));
+      if (from !== selected) selectScene(from);
+      setTab('scene');
+    },
+    [selectScene, selected],
+  );
   const scene = selected ? findScene(scenario, selected) : undefined;
   const sceneGroups = useMemo(() => sceneSelectionGroups(scenario), [scenario]);
   const [focusRequest, setFocusRequest] = useState<{ id: string }>();
@@ -481,7 +509,7 @@ export function App() {
       setPreviewSession(null);
       setPreviewSetup({ projectId: undefined, overrides: emptyPreviewStartOverrides(laid) });
       setFlowKey((k) => k + 1);
-      setSelected(laid.scenes[0]?.id);
+      selectScene(laid.scenes[0]?.id);
       setFocusRequest(undefined);
       setTab('scene');
       flash(note);
@@ -674,7 +702,7 @@ export function App() {
   const newScene = (from?: string) => {
     const r = addScene(scenario, from ? { from } : {});
     updateScenario(autoLayout(r.scenario));
-    setSelected(r.id);
+    selectScene(r.id);
     setTab('scene');
   };
 
@@ -787,7 +815,7 @@ export function App() {
               aria-label="編集するシーン"
               value={scene?.id ?? ''}
               onChange={(e) => {
-                setSelected(e.target.value);
+                selectScene(e.target.value);
                 setTab('scene');
                 setFocusRequest({ id: e.target.value });
               }}
@@ -895,7 +923,7 @@ export function App() {
               試遊
             </button>
           </div>
-          <div className="pg-side-body">
+          <div className="pg-side-body" ref={sideBodyRef}>
             {tab === 'scene' &&
               (scene ? (
                 <SceneEditor
@@ -904,10 +932,15 @@ export function App() {
                   scene={scene}
                   onChange={updateScenario}
                   onRenamed={setSelected}
+                  onNavigate={(id) => {
+                    selectScene(id);
+                    setTab('scene');
+                    setFocusRequest({ id });
+                  }}
                   onAddScene={() => newScene(scene.id)}
                   onDelete={() => {
                     updateScenario(deleteScene(scenario, scene.id));
-                    setSelected(scenario.scenes[0]?.id);
+                    selectScene(scenario.scenes[0]?.id);
                     flash(`§${scene.id} を削除しました（元に戻せます）`);
                   }}
                 />
@@ -954,7 +987,7 @@ export function App() {
                   <Problems
                     problems={problems}
                     onSelect={(id) => {
-                      setSelected(id);
+                      selectScene(id);
                       setTab('scene');
                     }}
                   />
@@ -981,7 +1014,7 @@ export function App() {
                 onRunChange={(run) => {
                   setPreviewSession({ projectId: store.projectId, run });
                   const id = String(run.state.scene);
-                  setSelected(id);
+                  if (id !== selected) selectScene(id);
                   setFocusRequest({ id });
                 }}
                 startScene={selected}
@@ -1065,7 +1098,7 @@ export function App() {
                 projectId: undefined,
                 overrides: emptyPreviewStartOverrides(emptyScenario()),
               });
-              setSelected('0');
+              selectScene('0');
               setFocusRequest(undefined);
               setFlowKey((key) => key + 1);
               setTab('scene');
@@ -1081,7 +1114,7 @@ export function App() {
               (loaded) => {
                 setPreviewSession(null);
                 setPreviewSetup({ projectId: id, overrides: emptyPreviewStartOverrides(loaded) });
-                setSelected(loaded.scenes[0]?.id);
+                selectScene(loaded.scenes[0]?.id);
                 setFocusRequest(undefined);
                 setFlowKey((key) => key + 1);
                 setTab('scene');
@@ -1103,7 +1136,7 @@ export function App() {
           onQueryChange={setSceneSearchQuery}
           onClose={() => setShowSceneSearch(false)}
           onSelect={(id) => {
-            setSelected(id);
+            selectScene(id);
             setTab('scene');
             setFocusRequest({ id });
             setShowSceneSearch(false);

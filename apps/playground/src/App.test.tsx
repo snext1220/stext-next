@@ -17,15 +17,35 @@ import { emptyScenario } from './model.js';
 vi.mock('./FlowView.js', () => ({
   FlowView: ({
     scenario,
+    selected,
+    focusRequest,
+    onSelect,
+    onConnect,
   }: {
     scenario: { meta: { title: string }; scenes: { text?: string }[] };
+    selected?: string;
+    focusRequest?: { id: string };
+    onSelect: (id: string) => void;
+    onConnect: (from: string, to: string) => void;
   }) => (
     <div
       data-testid="flow-snapshot"
       data-scenario-title={scenario.meta.title}
       data-scene-count={scenario.scenes.length}
       data-first-scene-text={scenario.scenes[0]?.text}
-    />
+      data-selected={selected}
+      data-focus-request={focusRequest?.id}
+    >
+      <button type="button" onClick={() => onSelect('0')}>
+        フローのシーン0
+      </button>
+      <button type="button" onClick={() => onSelect('1')}>
+        フローのシーン1
+      </button>
+      <button type="button" onClick={() => onConnect('0', '1')}>
+        フローの接続
+      </button>
+    </div>
   ),
 }));
 vi.mock('./Splitter.js', () => ({
@@ -273,6 +293,162 @@ it('keeps the scene search query after closing and reopening the dialog', async 
       }) as HTMLInputElement
     ).value,
   ).toBe('森');
+});
+
+it('opens a choice destination and synchronizes scene selection and flow without editing', async () => {
+  await seedProjects([
+    {
+      ...emptyScenario('遷移先へ移動'),
+      scenes: [
+        { id: '0', text: '出発', choices: [{ label: '森へ', to: ['1'] }] },
+        { id: '1', summary: '森', text: '到着', choices: [] },
+      ],
+    },
+  ]);
+  const { App } = await import('./App.js');
+  render(<App />);
+  await screen.findByDisplayValue('遷移先へ移動');
+  expect(screen.getByTitle<HTMLButtonElement>('元に戻す（Ctrl+Z）').disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+  fireEvent.doubleClick(screen.getByRole('button', { name: /森へ.*移動先を開く/ }));
+
+  expect(screen.getByLabelText<HTMLInputElement>('シーン ID').value).toBe('1');
+  expect(screen.getByLabelText<HTMLSelectElement>('編集するシーン').value).toBe('1');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('本文').value).toBe('到着');
+  expect(screen.getByTestId('flow-snapshot').getAttribute('data-selected')).toBe('1');
+  expect(screen.getByTestId('flow-snapshot').getAttribute('data-focus-request')).toBe('1');
+  expect(screen.getByTitle<HTMLButtonElement>('元に戻す（Ctrl+Z）').disabled).toBe(true);
+});
+
+it('returns the scene panel to the top for each scene selection method', async () => {
+  await seedProjects([
+    {
+      ...emptyScenario('シーン選択のスクロール'),
+      scenes: [
+        {
+          id: '0',
+          summary: '出発',
+          text: '出発',
+          choices: [
+            { label: '森へ', to: ['1'] },
+            { label: 'ここに留まる', to: ['0'] },
+            { label: '移動先を選ぶ', to: ['0', '1'] },
+          ],
+        },
+        { id: '1', summary: '森', text: '到着', choices: [] },
+      ],
+    },
+  ]);
+  const { App } = await import('./App.js');
+  const { container } = render(<App />);
+  await screen.findByDisplayValue('シーン選択のスクロール');
+  const body = container.querySelector<HTMLDivElement>('.pg-side-body')!;
+  const selection = screen.getByLabelText<HTMLSelectElement>('編集するシーン');
+  const scrollDown = () => {
+    body.scrollTop = 500;
+    expect(body.scrollTop).toBe(500);
+  };
+
+  fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+  scrollDown();
+  fireEvent.doubleClick(screen.getByRole('button', { name: /森へ.*移動先を開く/ }));
+  expect(selection.value).toBe('1');
+  expect(body.scrollTop).toBe(0);
+
+  scrollDown();
+  fireEvent.change(selection, { target: { value: '0' } });
+  expect(body.scrollTop).toBe(0);
+
+  scrollDown();
+  fireEvent.click(screen.getByRole('button', { name: 'シーンを検索…' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'サマリー・本文・選択肢を検索' }), {
+    target: { value: '森' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '§1：森' }));
+  expect(selection.value).toBe('1');
+  expect(body.scrollTop).toBe(0);
+
+  scrollDown();
+  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン0' }));
+  expect(selection.value).toBe('0');
+  expect(body.scrollTop).toBe(0);
+  scrollDown();
+  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン0' }));
+  expect(body.scrollTop).toBe(0);
+
+  fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+  scrollDown();
+  fireEvent.doubleClick(screen.getByRole('button', { name: /ここに留まる.*移動先を開く/ }));
+  expect(body.scrollTop).toBe(0);
+  scrollDown();
+  fireEvent.doubleClick(screen.getByRole('button', { name: /移動先を選ぶ.*移動先を開く/ }));
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: '移動先を選択' })).getByRole('button', {
+      name: '§0：出発',
+    }),
+  );
+  expect(body.scrollTop).toBe(0);
+
+  scrollDown();
+  fireEvent.click(screen.getByRole('button', { name: 'フローの接続' }));
+  expect(body.scrollTop).toBe(500);
+  scrollDown();
+  fireEvent.change(screen.getByLabelText('本文'), { target: { value: '変更' } });
+  expect(body.scrollTop).toBe(500);
+  fireEvent.change(screen.getByLabelText('シーン ID'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: '変更' }));
+  expect(selection.value).toBe('2');
+  expect(body.scrollTop).toBe(500);
+});
+
+it('does not scroll the test-play panel when selecting a scene from the flow', async () => {
+  await seedProjects([
+    {
+      ...emptyScenario('試遊中のシーン選択'),
+      scenes: [
+        { id: '0', text: '出発', choices: [] },
+        { id: '1', text: '森', choices: [] },
+      ],
+    },
+  ]);
+  const { App } = await import('./App.js');
+  const { container } = render(<App />);
+  await screen.findByDisplayValue('試遊中のシーン選択');
+  fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
+  const body = container.querySelector<HTMLDivElement>('.pg-side-body')!;
+  body.scrollTop = 500;
+  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン1' }));
+  expect(body.scrollTop).toBe(500);
+  expect(screen.getByRole('tab', { name: '試遊' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.click(screen.getByRole('tab', { name: 'シーン' }));
+  expect(body.scrollTop).toBe(0);
+  expect(screen.getByLabelText<HTMLInputElement>('シーン ID').value).toBe('1');
+});
+
+it('brings the scene panel into view when the page itself is scrolled past it', async () => {
+  await seedProjects([emptyScenario('小さい画面')]);
+  const { App } = await import('./App.js');
+  const { container } = render(<App />);
+  await screen.findByDisplayValue('小さい画面');
+  const body = container.querySelector<HTMLDivElement>('.pg-side-body')!;
+  Object.defineProperties(body, {
+    scrollHeight: { value: 1000, configurable: true },
+    clientHeight: { value: 1000, configurable: true },
+  });
+  vi.spyOn(body, 'getBoundingClientRect').mockReturnValue({
+    top: -50,
+    bottom: 950,
+    height: 1000,
+    left: 0,
+    right: 400,
+    width: 400,
+    x: 0,
+    y: -50,
+    toJSON: () => ({}),
+  });
+  body.scrollIntoView = vi.fn();
+  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン0' }));
+  expect(body.scrollIntoView).toHaveBeenCalledWith({ block: 'start', inline: 'nearest' });
 });
 
 it('keeps the editor open while either group boundary is cleared and re-entered', async () => {
