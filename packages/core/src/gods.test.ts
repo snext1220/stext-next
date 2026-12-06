@@ -334,9 +334,14 @@ describe('新・天の神々たち', () => {
       '510': 'celestial-garden.webp',
       '664': 'flame-seed.webp',
       '700': 'red-fruit.webp',
+      '828': 'magic-spring.webp',
+      '831': 'magic-spring.webp',
+      '832': 'magic-spring.webp',
+      '876': 'anna-awakening.webp',
       '940': 'anna-yuiter.webp',
       '1024': 'final-battle.webp',
       '1052': 'village-epilogue.webp',
+      '9910': 'anna-fallen.webp',
     };
     for (const [id, file] of Object.entries(illustrations)) {
       const { engine, step } = setup(id, id === '1024' ? ['f61', 'f71'] : []);
@@ -2055,6 +2060,7 @@ describe('新・天の神々たち', () => {
   it('offers recovery during the counterattack before HP reaches zero', () => {
     const { engine, step } = setup('704');
     expect(step.state.chara.hp).toBeGreaterThan(0);
+    expect(engine.view(step.state, step.global).markdown).not.toContain('介抱');
     expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toContain(
       'HPが0以下になった',
     );
@@ -2082,16 +2088,18 @@ describe('新・天の神々たち', () => {
     initial.state.chara.hp = 99;
     initial.state.chara.mp_m = 31;
     initial.state.chara.mp = 30;
-    let step = loseInsectFight(
-      engine,
-      follow(engine, initial, ['左の枝へ', '枝の上を進む', '果実を奪おうとする']),
-    );
+    let step = follow(engine, initial, ['左の枝へ', '枝の上を進む']);
+    const firstVisit = engine.view(step.state, step.global).markdown;
+    expect(firstVisit).not.toMatch(/介抱|助けられて|二度目|警告/);
+    step = loseInsectFight(engine, choose(engine, step, '果実を奪おうとする'));
     expect(step.state.chara).toMatchObject({ hp: 49, mp: 15 });
     step = structuredClone(step);
-    expect(engine.view(step.state, step.global).markdown).toContain('一度だけ');
+    expect(engine.view(step.state, step.global).markdown).toContain('もう果実に触れるな');
     expect(step.state.chara).toMatchObject({ hp: 49, mp: 15 });
     step = follow(engine, step, ['幹へ戻る', '左の枝へ', '枝の上を進む']);
-    expect(engine.view(step.state, step.global).markdown).toContain('今度こそ命を落とす');
+    const revisit = engine.view(step.state, step.global).markdown;
+    expect(revisit).toContain('幹へ押し戻された時の警告');
+    expect(revisit).not.toMatch(/今度こそ命を落とす|敗れれば|二度目の慈悲/);
     step = loseInsectFight(engine, choose(engine, step, '果実を奪おうとする'));
     expect(step.state.scene).toBe('714');
     expect(step.state.isEnded).toBe(true);

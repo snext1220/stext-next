@@ -223,7 +223,8 @@ describe('gods feature demonstrations', () => {
     for (const label of ['幹へ戻る', '左の枝へ', '枝の上を進む']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
     }
-    expect(screen.getByText(/今度こそ命を落とす/)).toBeTruthy();
+    expect(screen.getByText(/幹へ押し戻された時の警告/)).toBeTruthy();
+    expect(screen.queryByText(/今度こそ命を落とす/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
     fireEvent.click(screen.getByRole('button', { name: /HPが0以下になった/ }));
     expect(loadGame('gods')?.isEnded).toBe(true);
