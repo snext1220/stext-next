@@ -182,7 +182,7 @@ describe('gods feature demonstrations', () => {
     renderGods('706', ['f102', 'f103']);
     expect(screen.queryByRole('button', { name: /長老の話を聞く/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /幹へ戻る/ }));
-    expect(screen.getByText(/幹へ戻ると、ひときわ年を重ねた甲冑虫/)).toBeTruthy();
+    expect(screen.getByText(/年を重ねた甲冑虫/)).toBeTruthy();
   });
 
   it.each([

@@ -1536,8 +1536,9 @@ describe('新・天の神々たち', () => {
     expect(step.state.scene).toBe('916');
     expect(step.state.flags).toContain('f55');
     step = follow(engine, step, ['庭園へ戻る', 'ユイターの声がした断崖']);
-    expect(engine.view(step.state, step.global).markdown).toContain('四回目の間違い');
+    expect(step.state.scene).toBe('930');
     step = choose(engine, step, '竪琴を構える');
+    expect(step.state.scene).toBe('932');
     step = choose(engine, step, '', '138413865');
     step = follow(engine, step, [
       'なぜすぐに取り返そうとしなかったのか',
@@ -1839,7 +1840,7 @@ describe('新・天の神々たち', () => {
           step = choose(engine, structuredClone(step), '幹へ戻る');
           expect(step.state.scene).toBe(i === 2 ? '718' : '700');
         }
-        expect(engine.view(step.state, step.global).markdown).toContain('幹へ戻ると');
+        expect(engine.view(step.state, step.global).markdown).toContain('年を重ねた甲冑虫');
         step = follow(engine, step, ['幹へ戻る', '長老に話しかける']);
         expect(step.state.scene).toBe('720');
         step = follow(engine, step, ['幹へ戻る', '右の枝へ', '靄の先へ進む', '幹へ戻る']);
