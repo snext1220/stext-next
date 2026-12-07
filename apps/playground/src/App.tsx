@@ -410,7 +410,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (tab === 'play') return;
+    if (tab === 'play' && !posting) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Backspace' || e.defaultPrevented) return;
       const target = e.target;
@@ -426,7 +426,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tab]);
+  }, [posting, tab]);
 
   // Ctrl+Z / Ctrl+Shift+Z（入力欄の中では、ブラウザの取り消しに任せる）
   useEffect(() => {

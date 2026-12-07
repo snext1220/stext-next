@@ -132,6 +132,27 @@ it('prevents Backspace navigation only outside editable fields in the editor', a
   expect(keyIsPrevented(document.body)).toBe(true);
 });
 
+it('prevents Backspace navigation while the post dialog is open in the play tab', async () => {
+  await seedProjects([emptyScenario('提出する作品')]);
+  const { App } = await import('./App.js');
+  render(<App />);
+
+  await screen.findByDisplayValue('提出する作品');
+  fireEvent.click(screen.getByRole('tab', { name: '試遊' }));
+  fireEvent.click(screen.getByRole('button', { name: '提出…' }));
+  const dialog = await screen.findByRole('dialog');
+  const keyIsPrevented = (target: HTMLElement) => {
+    target.focus();
+    const event = createEvent.keyDown(target, { key: 'Backspace' });
+    fireEvent(target, event);
+    return event.defaultPrevented;
+  };
+
+  expect(keyIsPrevented(dialog)).toBe(true);
+  expect(keyIsPrevented(screen.getByLabelText('ペンネーム（作者名）'))).toBe(false);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
 it('refreshes the flow after text blur and immediately after a structural action', async () => {
   await seedProjects([emptyScenario('大きな作品')]);
   const { App } = await import('./App.js');
