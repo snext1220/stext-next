@@ -183,6 +183,8 @@ export function SceneEditor({
     message: string;
   } | null>(null);
   const [destinationChoice, setDestinationChoice] = useState<Choice | null>(null);
+  const [showPreviousSceneDialog, setShowPreviousSceneDialog] = useState(false);
+  const predecessors = findPreviousScenes(scenario, scene.id);
   const openDestination = (choice: Choice) => {
     const candidates = choiceDestinations(choice, scenario);
     setNavigationNotice(null);
@@ -195,6 +197,10 @@ export function SceneEditor({
     } else {
       setDestinationChoice(choice);
     }
+  };
+  const openPreviousScene = () => {
+    if (predecessors.length === 1) onNavigate(predecessors[0]!.id);
+    else if (predecessors.length > 1) setShowPreviousSceneDialog(true);
   };
   const draggingChoice = useRef<{ index: number; choice: Choice } | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; after: boolean } | null>(null);
@@ -250,6 +256,16 @@ export function SceneEditor({
 
   return (
     <div className="pg-editor">
+      {showPreviousSceneDialog && (
+        <PreviousSceneDialog
+          scenes={predecessors}
+          onClose={() => setShowPreviousSceneDialog(false)}
+          onSelect={(id) => {
+            setShowPreviousSceneDialog(false);
+            if (predecessors.some((candidate) => candidate.id === id)) onNavigate(id);
+          }}
+        />
+      )}
       <div className="pg-row">
         <Field label="シーン ID" help="scene.id" hint={renameError}>
           {(id) => (
@@ -257,6 +273,14 @@ export function SceneEditor({
               <input id={id} value={newId} onChange={(ev) => setNewId(ev.target.value)} />
               <button type="button" onClick={rename} disabled={newId.trim() === scene.id}>
                 変更
+              </button>
+              <button
+                type="button"
+                onClick={openPreviousScene}
+                disabled={predecessors.length === 0}
+                title="このシーンへ遷移するシーンに移動"
+              >
+                前のシーンへ
               </button>
             </span>
           )}
@@ -744,16 +768,41 @@ interface ChoiceDestination {
   reason: string | null;
 }
 
+function choiceDestinationEntries(choice: Choice): { id: string; label: string }[] {
+  if ('kind' in choice) {
+    return choice.kind === 'jump'
+      ? choice.allow.map((id) => ({ id, label: '' }))
+      : [
+          { id: choice.to, label: '正解' },
+          { id: choice.else, label: '不正解' },
+        ];
+  }
+  return choice.to.map((id) => ({ id, label: '' }));
+}
+
+function findPreviousScenes(scenario: Scenario, sceneId: string): Scene[] {
+  const predecessors = new Map<string, Scene>();
+  for (const candidate of scenario.scenes) {
+    if (
+      candidate.id === sceneId ||
+      candidate.id === BACK_SCENE_ID ||
+      predecessors.has(candidate.id)
+    ) {
+      continue;
+    }
+    if (
+      candidate.choices.some((choice) =>
+        choiceDestinationEntries(choice).some((destination) => destination.id === sceneId),
+      )
+    ) {
+      predecessors.set(candidate.id, candidate);
+    }
+  }
+  return [...predecessors.values()];
+}
+
 function choiceDestinations(choice: Choice, scenario: Scenario): ChoiceDestination[] {
-  const entries =
-    'kind' in choice
-      ? choice.kind === 'jump'
-        ? choice.allow.map((id) => ({ id, label: '' }))
-        : [
-            { id: choice.to, label: '正解' },
-            { id: choice.else, label: '不正解' },
-          ]
-      : choice.to.map((id) => ({ id, label: '' }));
+  const entries = choiceDestinationEntries(choice);
   const destinations = new Map<string, ChoiceDestination>();
   const scenes = new Map<string, Scene>();
   for (const scene of scenario.scenes) {
@@ -837,6 +886,63 @@ function ChoiceDestinationDialog({
                     {!destination.reason && `：${destination.summary}`}
                   </strong>
                   {destination.reason && <span>{destination.reason}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function PreviousSceneDialog({
+  scenes,
+  onClose,
+  onSelect,
+}: {
+  scenes: Scene[];
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeButton.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  return (
+    <div className="pg-dialog-backdrop" onClick={onClose}>
+      <section
+        className="pg-dialog pg-previous-scene-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pg-previous-scene-title"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <header className="pg-dialog-head">
+          <h2 id="pg-previous-scene-title">前のシーンを選択</h2>
+          <span className="pg-spacer" />
+          <button type="button" ref={closeButton} onClick={onClose}>
+            閉じる
+          </button>
+        </header>
+        <div className="pg-dialog-body">
+          <ul className="pg-scene-search-results">
+            {scenes.map((scene) => (
+              <li key={scene.id}>
+                <button type="button" onClick={() => onSelect(scene.id)}>
+                  <strong>
+                    §{scene.id}：{scene.summary || '（サマリーなし）'}
+                  </strong>
                 </button>
               </li>
             ))}

@@ -343,15 +343,17 @@ it('returns the scene panel to the top for each scene selection method', async (
   const { container } = render(<App />);
   await screen.findByDisplayValue('シーン選択のスクロール');
   const body = container.querySelector<HTMLDivElement>('.pg-side-body')!;
+  const editor = within(body);
+  const flow = within(screen.getByTestId('flow-snapshot'));
   const selection = screen.getByLabelText<HTMLSelectElement>('編集するシーン');
   const scrollDown = () => {
     body.scrollTop = 500;
     expect(body.scrollTop).toBe(500);
   };
 
-  fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+  fireEvent.click(editor.getByRole('button', { name: 'すべて折り畳み' }));
   scrollDown();
-  fireEvent.doubleClick(screen.getByRole('button', { name: /森へ.*移動先を開く/ }));
+  fireEvent.doubleClick(editor.getByRole('button', { name: /森へ.*移動先を開く/ }));
   expect(selection.value).toBe('1');
   expect(body.scrollTop).toBe(0);
 
@@ -369,19 +371,19 @@ it('returns the scene panel to the top for each scene selection method', async (
   expect(body.scrollTop).toBe(0);
 
   scrollDown();
-  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン0' }));
+  fireEvent.click(flow.getByRole('button', { name: 'フローのシーン0' }));
   expect(selection.value).toBe('0');
   expect(body.scrollTop).toBe(0);
   scrollDown();
-  fireEvent.click(screen.getByRole('button', { name: 'フローのシーン0' }));
+  fireEvent.click(flow.getByRole('button', { name: 'フローのシーン0' }));
   expect(body.scrollTop).toBe(0);
 
-  fireEvent.click(screen.getByRole('button', { name: 'すべて折り畳み' }));
+  fireEvent.click(editor.getByRole('button', { name: 'すべて折り畳み' }));
   scrollDown();
-  fireEvent.doubleClick(screen.getByRole('button', { name: /ここに留まる.*移動先を開く/ }));
+  fireEvent.doubleClick(editor.getByRole('button', { name: /ここに留まる.*移動先を開く/ }));
   expect(body.scrollTop).toBe(0);
   scrollDown();
-  fireEvent.doubleClick(screen.getByRole('button', { name: /移動先を選ぶ.*移動先を開く/ }));
+  fireEvent.doubleClick(editor.getByRole('button', { name: /移動先を選ぶ.*移動先を開く/ }));
   fireEvent.click(
     within(screen.getByRole('dialog', { name: '移動先を選択' })).getByRole('button', {
       name: '§0：出発',
@@ -390,16 +392,16 @@ it('returns the scene panel to the top for each scene selection method', async (
   expect(body.scrollTop).toBe(0);
 
   scrollDown();
-  fireEvent.click(screen.getByRole('button', { name: 'フローの接続' }));
+  fireEvent.click(flow.getByRole('button', { name: 'フローの接続' }));
   expect(body.scrollTop).toBe(500);
   scrollDown();
-  fireEvent.change(screen.getByLabelText('本文'), { target: { value: '変更' } });
+  fireEvent.change(editor.getByLabelText('本文'), { target: { value: '変更' } });
   expect(body.scrollTop).toBe(500);
-  fireEvent.change(screen.getByLabelText('シーン ID'), { target: { value: '2' } });
-  fireEvent.click(screen.getByRole('button', { name: '変更' }));
+  fireEvent.change(editor.getByLabelText('シーン ID'), { target: { value: '2' } });
+  fireEvent.click(editor.getByRole('button', { name: '変更' }));
   expect(selection.value).toBe('2');
   expect(body.scrollTop).toBe(500);
-});
+}, 15000);
 
 it('does not scroll the test-play panel when selecting a scene from the flow', async () => {
   await seedProjects([

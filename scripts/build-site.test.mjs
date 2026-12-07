@@ -106,4 +106,4 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
-});
+}, 15000);

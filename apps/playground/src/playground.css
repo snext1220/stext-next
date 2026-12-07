@@ -1015,7 +1015,8 @@ body {
 .pg-scene-search-dialog {
   width: min(640px, 100%);
 }
-.pg-choice-destination-dialog {
+.pg-choice-destination-dialog,
+.pg-previous-scene-dialog {
   width: min(560px, 100%);
   height: min(500px, 100%);
 }

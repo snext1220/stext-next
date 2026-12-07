@@ -715,6 +715,117 @@ describe('SceneEditor choice destination navigation', () => {
   });
 });
 
+describe('SceneEditor previous scene navigation', () => {
+  it('disables previous-scene navigation when no other scene links here', () => {
+    render(
+      <SceneEditor
+        scenario={scenario}
+        scene={scenario.scenes[0]!}
+        onChange={vi.fn()}
+        onRenamed={vi.fn()}
+        onNavigate={vi.fn()}
+        onDelete={vi.fn()}
+        onAddScene={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '前のシーンへ' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('navigates directly when there is one previous scene', () => {
+    const initial: DraftScenario = {
+      ...scenario,
+      scenes: [
+        { ...scenario.scenes[0]!, choices: [{ label: '進む', to: ['1'] }] },
+        { id: '1', summary: '到着', text: '', choices: [] },
+      ],
+    };
+    const onNavigate = vi.fn();
+    const onChange = vi.fn();
+
+    render(
+      <SceneEditor
+        scenario={initial}
+        scene={initial.scenes[1]!}
+        onChange={onChange}
+        onRenamed={vi.fn()}
+        onNavigate={onNavigate}
+        onDelete={vi.fn()}
+        onAddScene={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '前のシーンへ' }));
+
+    expect(onNavigate).toHaveBeenCalledWith('0');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('lists distinct predecessors from all choice types and navigates to the selected scene', () => {
+    const initial: DraftScenario = {
+      ...scenario,
+      scenes: [
+        {
+          ...scenario.scenes[0]!,
+          summary: '森の入口',
+          choices: [
+            { label: '進む', to: ['1', '1'] },
+            { kind: 'jump', allow: ['1'] },
+          ],
+        },
+        {
+          id: '2',
+          summary: '森の奥',
+          text: '',
+          choices: [{ kind: 'answer', answer: '答え', to: '1', else: '1' }],
+        },
+        {
+          id: '3',
+          summary: '広場',
+          text: '',
+          choices: [{ kind: 'answer', answer: '答え', to: '4', else: '1' }],
+        },
+        { id: '1', summary: '到着', text: '', choices: [{ label: '自分自身', to: ['1'] }] },
+        { id: '4', summary: '別の場所', text: '', choices: [] },
+      ],
+    };
+    const onNavigate = vi.fn();
+    const props = {
+      scenario: initial,
+      scene: initial.scenes[3]!,
+      onChange: vi.fn(),
+      onRenamed: vi.fn(),
+      onNavigate,
+      onDelete: vi.fn(),
+      onAddScene: vi.fn(),
+    };
+    render(<SceneEditor {...props} />);
+
+    const previousButton = screen.getByRole('button', { name: '前のシーンへ' });
+    previousButton.focus();
+    fireEvent.click(previousButton);
+    const dialog = screen.getByRole('dialog', { name: '前のシーンを選択' });
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .slice(1)
+        .map((button) => button.textContent),
+    ).toEqual(['§0：森の入口', '§2：森の奥', '§3：広場']);
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(previousButton);
+    expect(onNavigate).not.toHaveBeenCalled();
+
+    fireEvent.click(previousButton);
+    fireEvent.click(screen.getByRole('button', { name: '§2：森の奥' }));
+    expect(onNavigate).toHaveBeenCalledWith('2');
+  });
+});
+
 describe('SceneEditor Markdown toolbar', () => {
   it('prefixes selected lines without changing an unselected next line', async () => {
     render(
