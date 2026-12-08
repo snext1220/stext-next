@@ -161,15 +161,15 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByRole('button', { name: /先へ進む/ })).toBeTruthy();
   });
 
-  it('shows the fruit illustration and starts the insect battle without premature outcomes', () => {
+  it('shows the fruit illustration and battle outcome choices during the insect battle', () => {
     renderGods('700');
     expect(screen.getByAltText('甲冑虫に囲まれた冒険者と赤い果実のイメージ')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /左の枝へ/ }));
     fireEvent.click(screen.getByRole('button', { name: /枝の上を進む/ }));
     fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
     expect(screen.getByRole('region', { name: '敵：左の甲冑虫' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /甲冑虫を撃退した/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /HPが0以下になった/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /甲冑虫を撃退した/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /HPが0以下になった/ })).toBeTruthy();
   });
 
   it('introduces the insect elder after returning to the trunk', () => {
@@ -255,7 +255,7 @@ describe('gods feature demonstrations', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ダイスを振る' }));
     fireEvent.click(within(enemy).getByRole('button', { name: '攻撃する' }));
     expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('1');
-    expect(screen.queryByRole('button', { name: /甲冑虫を撃退した/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /甲冑虫を撃退した/ })).toBeTruthy();
     fireEvent.click(within(enemy).getByRole('button', { name: '攻撃する' }));
     expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('0');
     fireEvent.click(screen.getByRole('button', { name: /甲冑虫を撃退した/ }));

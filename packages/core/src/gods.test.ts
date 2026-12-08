@@ -593,10 +593,12 @@ describe('新・天の神々たち', () => {
     const { engine, step } = setup('651', ['f40', 'f42', 'f45', 'f47']);
     const text = engine.view(step.state, step.global).markdown;
     expect(text).toContain('本当のことを言うのは一本だけ');
-    expect(text).toContain('わしはBより手前、または手前から二番目だ');
-    expect(text).toContain('DまたはCは、わしより手前にいる');
-    expect(text).toContain('Bは私より手前にいる');
-    expect(text).toContain('CまたはBは、私より手前にいる');
+    expect(text).toContain('**雲渡り（A）**');
+    expect(text).toContain('わしは星継ぎより手前、または手前から二番目だ');
+    expect(text).toContain('泉結びまたは天駆けは、僕より手前にいるよ');
+    expect(text).toContain('星継ぎは私より手前にいるぞ');
+    expect(text).toContain('天駆けまたは星継ぎは、俺より手前さ');
+    expect(text).toContain('「または」は、両方当てはまる場合も含む。');
     const letters = ['A', 'B', 'C', 'D'];
     const solutions: string[] = [];
     for (const a of letters)
@@ -628,7 +630,12 @@ describe('新・天の神々たち', () => {
     let step = choose(engine, initial, '橋のたもとへ向かう');
     const hp = step.state.chara.hp;
     const items = [...step.state.items];
-    for (const hint of ['Cが本当なら', 'だからCは嘘', 'Bの言葉は本当', 'DCBA']) {
+    for (const hint of [
+      '一本だけが本当を言っていると仮定してみるのじゃ',
+      '一本だけ、とはいかぬのう',
+      'どちらかの発言は必ず本当になるはずじゃぞ',
+      '星継ぎだけが本当だと仮定して',
+    ]) {
       step = choose(engine, step, '', 'ABCD');
       expect(step.state.scene).toBe('652');
       expect(step.state.flags).not.toContain('f48');
@@ -2085,15 +2092,19 @@ describe('新・天の神々たち', () => {
     ).not.toContain('大樹＜ユイターの杖＞の梢');
   });
 
-  it('offers only the standard battle outcome matching the state', () => {
+  it('offers battle outcome choices regardless of the battle state', () => {
     const { engine, step } = setup('701');
     step.state.chara.hp = 50;
     step.state.params.p08 = 3;
-    expect(engine.view(step.state, step.global).choices).toHaveLength(0);
+    expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toEqual([
+      '甲冑虫を撃退した',
+      'HPが0以下になった',
+    ]);
 
     step.state.params.p08 = 0;
     expect(engine.view(step.state, step.global).choices.map((choice) => choice.label)).toEqual([
       '甲冑虫を撃退した',
+      'HPが0以下になった',
     ]);
     expect(choose(engine, step, '甲冑虫を撃退した').state.scene).toBe('722');
 
@@ -2102,12 +2113,16 @@ describe('新・天の神々たち', () => {
     firstDefeat.state.chara.hp = 0;
     expect(
       engine.view(firstDefeat.state, firstDefeat.global).choices.map((choice) => choice.label),
-    ).toEqual(['HPが0以下になった']);
+    ).toEqual(['甲冑虫を撃退した', 'HPが0以下になった']);
     expect(choose(engine, firstDefeat, 'HPが0以下になった').state.scene).toBe('706');
 
     const { engine: repeatEngine, step: repeatDefeat } = setup('701', ['f101']);
     repeatDefeat.state.chara.hp = 0;
-    expect(repeatEngine.view(repeatDefeat.state, repeatDefeat.global).choices).toHaveLength(1);
+    expect(
+      repeatEngine
+        .view(repeatDefeat.state, repeatDefeat.global)
+        .choices.map((choice) => choice.label),
+    ).toEqual(['甲冑虫を撃退した', 'HPが0以下になった']);
     expect(choose(repeatEngine, repeatDefeat, 'HPが0以下になった').state.scene).toBe('714');
   });
 
@@ -2119,7 +2134,7 @@ describe('新・天の神々たち', () => {
     battle.state.chara.hp = 0;
     battle.state.chara.state = 'poison';
     const choices = engine.view(battle.state, battle.global).choices.map((choice) => choice.label);
-    expect(choices).toEqual(['HPが0以下になった']);
+    expect(choices).toEqual(['甲冑虫を撃退した', 'HPが0以下になった']);
     const recovered = choose(engine, battle, 'HPが0以下になった');
     expect(recovered.state.chara.state).toBe('poison');
     expect(recovered.state.chara.hp).toBe(49);
