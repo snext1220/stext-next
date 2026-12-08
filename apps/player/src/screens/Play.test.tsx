@@ -73,7 +73,7 @@ function renderPlay() {
 }
 
 describe('gods feature demonstrations', () => {
-  function renderGods(sceneId: string, flags: string[] = []) {
+  function renderGods(sceneId: string, flags: string[] = [], hp?: number) {
     const data: unknown = JSON.parse(
       readFileSync(resolve('scenarios', 'gods', 'scenario.json'), 'utf8'),
     );
@@ -84,7 +84,7 @@ describe('gods feature demonstrations', () => {
     const initial = engine.start(global);
     const step = engine.enterScene(initial.state, initial.global, sceneId);
     step.state.flags.push(...flags);
-    if (sceneId === '305') step.state.chara.str = 20;
+    if (hp !== undefined) step.state.chara.hp = hp;
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     const mounted = render(
       <Play
@@ -153,29 +153,23 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByRole('button', { name: /杯占いを頼む/ })).toBeTruthy();
   });
 
-  it('lets the player defeat the guardian and claim its item from the battle sheet', () => {
-    renderGods('305');
-    const controls = within(screen.getByRole('region', { name: 'シーン操作' }));
-    expect(controls.getByRole('button', { name: 'ダイスを振る' })).toBeTruthy();
-    expect(
-      within(screen.getByRole('article')).queryByRole('button', { name: '攻撃する' }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '攻撃する' }));
-    expect(screen.getByRole('button', { name: '攻撃する' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '戦利品：旅人の薬草' }));
-    expect(screen.getByRole('button', { name: '旅人の薬草（取得済み）' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /妖を撃退して山道へ戻る/ }));
-    expect(screen.getByText(/石像の並ぶ山道/)).toBeTruthy();
+  it('keeps the mountain statue route after removing the guardian encounter', () => {
+    renderGods('220');
+    expect(screen.queryByRole('button', { name: /岩陰に残された道具/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /石像を調べる/ }));
+    expect(screen.getByText(/ノーネーム。ユイターの居城を護る門の神/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /先へ進む/ })).toBeTruthy();
   });
 
-  it('shows the fruit illustration and insect battle outcomes before combat', () => {
+  it('shows the fruit illustration and starts the insect battle without premature outcomes', () => {
     renderGods('700');
     expect(screen.getByAltText('甲冑虫に囲まれた冒険者と赤い果実のイメージ')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /左の枝へ/ }));
     fireEvent.click(screen.getByRole('button', { name: /枝の上を進む/ }));
     fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
-    expect(screen.getByRole('button', { name: /装甲を破った/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /HPが0以下になった/ })).toBeTruthy();
+    expect(screen.getByRole('region', { name: '敵：左の甲冑虫' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /甲冑虫を撃退した/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /HPが0以下になった/ })).toBeNull();
   });
 
   it('introduces the insect elder after returning to the trunk', () => {
@@ -200,7 +194,8 @@ describe('gods feature demonstrations', () => {
   });
 
   it('keeps the one-time rescue consumed after a saved game is reloaded', () => {
-    const { unmount, scenario: gods } = renderGods('701');
+    const { unmount, scenario: gods } = renderGods('701', [], 1);
+    fireEvent.click(screen.getByRole('button', { name: '敵の攻撃' }));
     fireEvent.click(screen.getByRole('button', { name: /HPが0以下になった/ }));
     const saved = loadGame('gods');
     if (!saved) throw new Error('Recovery was not saved');
@@ -226,6 +221,7 @@ describe('gods feature demonstrations', () => {
     expect(screen.getByText(/幹へ押し戻された時の警告/)).toBeTruthy();
     expect(screen.queryByText(/今度こそ命を落とす/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /果実を奪おうとする/ }));
+    fireEvent.click(screen.getByRole('button', { name: '敵の攻撃' }));
     fireEvent.click(screen.getByRole('button', { name: /HPが0以下になった/ }));
     expect(loadGame('gods')?.isEnded).toBe(true);
     expect(screen.getByText(/二度目の慈悲は、なかった/)).toBeTruthy();
@@ -256,12 +252,14 @@ describe('gods feature demonstrations', () => {
     );
     const enemy = screen.getByRole('region', { name: '敵：左の甲冑虫' });
     expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('2');
-    fireEvent.click(screen.getByRole('button', { name: /続けて攻撃する/ }));
-    expect(screen.getByText(/今は2回目の攻撃/)).toBeTruthy();
-    expect(
-      screen.getByRole('region', { name: '敵：左の甲冑虫' }).querySelector('.enemy-hp b')
-        ?.textContent,
-    ).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'ダイスを振る' }));
+    fireEvent.click(within(enemy).getByRole('button', { name: '攻撃する' }));
+    expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('1');
+    expect(screen.queryByRole('button', { name: /甲冑虫を撃退した/ })).toBeNull();
+    fireEvent.click(within(enemy).getByRole('button', { name: '攻撃する' }));
+    expect(enemy.querySelector('.enemy-hp b')?.textContent).toBe('0');
+    fireEvent.click(screen.getByRole('button', { name: /甲冑虫を撃退した/ }));
+    expect(loadGame('gods')?.items).toContain('i05');
   });
 
   it('shows the parameter name in the action panel for the final battle', () => {

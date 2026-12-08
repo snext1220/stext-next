@@ -302,17 +302,18 @@ describe('新・天の神々たち', () => {
     expect(engine.view(step.state, step.global).bgm).toBe(bgm);
   });
 
-  it('displays scene illustrations with available assets and respects the final battle branches', () => {
+  it('displays scene illustrations with available assets across the final battle branches', () => {
     const illustrations: Record<string, string> = {
       '10': 'village.webp',
       '170': 'priestess.webp',
       '210': 'mountain-attack.webp',
+      '211': 'mountain-attack.webp',
       '252': 'mountain-journey.webp',
       '290': 'gate-god.webp',
       '510': 'celestial-garden.webp',
       '644': 'felis-bashful.webp',
       '650': 'petos-bridge.webp',
-      '664': 'flame-seed.webp',
+      '660': 'flame-seed.webp',
       '700': 'red-fruit.webp',
       '758': 'celestial-rest.webp',
       '810': 'vinus-lyre.webp',
@@ -322,12 +323,11 @@ describe('新・天の神々たち', () => {
       '876': 'anna-awakening.webp',
       '940': 'anna-yuiter.webp',
       '1024': 'final-battle.webp',
-      '1052': 'village-epilogue.webp',
+      '1040': 'village-epilogue.webp',
       '9910': 'anna-fallen.webp',
     };
     for (const [id, file] of Object.entries(illustrations)) {
-      const { engine, step } = setup(id, id === '1024' ? ['f61', 'f71'] : []);
-      if (id === '664') step.state.items.push('i01');
+      const { engine, step } = setup(id);
       const markdown = engine.view(step.state, step.global).markdown;
       expect(markdown, id).toContain(`](${file})`);
       expect(markdown, id).not.toMatch(/!\[\?+\]/);
@@ -336,9 +336,9 @@ describe('新・天の神々たち', () => {
       expect(statSync(image).size).toBeLessThanOrEqual(800_000);
     }
 
-    for (const flags of [[], ['f61'], ['f71']]) {
+    for (const flags of [[], ['f61'], ['f71'], ['f61', 'f71']]) {
       const { engine, step } = setup('1024', flags);
-      expect(engine.view(step.state, step.global).markdown).not.toContain('final-battle.webp');
+      expect(engine.view(step.state, step.global).markdown).toContain('](final-battle.webp)');
     }
     const springChoice = setup('820');
     expect(

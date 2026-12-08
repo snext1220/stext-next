@@ -192,6 +192,11 @@ it('debounces combat checks during text editing and runs them immediately for st
   render(<App />);
 
   await screen.findByDisplayValue('戦闘検査の遅延');
+  await waitFor(() =>
+    expect(checkCombatScenario).toHaveBeenCalledWith(
+      expect.objectContaining({ meta: expect.objectContaining({ title: '戦闘検査の遅延' }) }),
+    ),
+  );
   checkCombatScenario.mockClear();
   vi.useFakeTimers();
 
@@ -238,6 +243,11 @@ it('disables automatic inspection, keeps manual inspection available, and persis
   render(<App />);
 
   await screen.findByDisplayValue('自動検査設定');
+  await waitFor(() =>
+    expect(checkCombatScenario).toHaveBeenCalledWith(
+      expect.objectContaining({ meta: expect.objectContaining({ title: '自動検査設定' }) }),
+    ),
+  );
   checkImmediateProblems.mockClear();
   checkCombatScenario.mockClear();
   vi.useFakeTimers();
