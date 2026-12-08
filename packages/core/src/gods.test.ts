@@ -593,12 +593,11 @@ describe('新・天の神々たち', () => {
     const { engine, step } = setup('651', ['f40', 'f42', 'f45', 'f47']);
     const text = engine.view(step.state, step.global).markdown;
     expect(text).toContain('本当のことを言うのは一本だけ');
-    expect(text).toContain('**雲渡り（A）**');
-    expect(text).toContain('わしは星継ぎより手前、または手前から二番目だ');
-    expect(text).toContain('泉結びまたは天駆けは、僕より手前にいるよ');
-    expect(text).toContain('星継ぎは私より手前にいるぞ');
-    expect(text).toContain('天駆けまたは星継ぎは、俺より手前さ');
-    expect(text).toContain('「または」は、両方当てはまる場合も含む。');
+    expect(text).toContain('**ソラ（A）**');
+    expect(text).toContain('ホシはわしより向こうじゃ。イズミはわしより手前におる');
+    expect(text).toContain('ソラとイズミは、どちらも僕より手前にいるんだよ');
+    expect(text).toContain('イズミは私より手前にいて、私はホシより手前にいるぞ');
+    expect(text).toContain('ホシは俺より向こうだぜ。ソラは俺より手前だな');
     const letters = ['A', 'B', 'C', 'D'];
     const solutions: string[] = [];
     for (const a of letters)
@@ -609,10 +608,10 @@ describe('新・天の神々たち', () => {
             if (new Set(order).size !== 4) continue;
             const position = (beam: string) => order.indexOf(beam);
             const truth = [
-              position('A') < position('B') || position('A') === 1,
-              position('D') < position('B') || position('C') < position('B'),
-              position('B') < position('C'),
-              position('C') < position('D') || position('B') < position('D'),
+              position('A') < position('B') && position('D') < position('A'),
+              position('A') < position('B') && position('D') < position('B'),
+              position('D') < position('C') && position('C') < position('B'),
+              position('D') < position('B') && position('A') < position('D'),
             ];
             const answer = order.join('');
             const result = choose(engine, step, '', answer);
@@ -631,10 +630,9 @@ describe('新・天の神々たち', () => {
     const hp = step.state.chara.hp;
     const items = [...step.state.items];
     for (const hint of [
-      '一本だけが本当を言っていると仮定してみるのじゃ',
-      '一本だけ、とはいかぬのう',
-      'どちらかの発言は必ず本当になるはずじゃぞ',
-      '星継ぎだけが本当だと仮定して',
+      '二つとも合って初めて、その橋桁は本当を言っておる',
+      '一本を選んだら、',
+      'ソラが本当を言うなら、',
     ]) {
       step = choose(engine, step, '', 'ABCD');
       expect(step.state.scene).toBe('652');
@@ -645,7 +643,7 @@ describe('新・天の神々たち', () => {
       expect(engine.view(step.state, step.global).markdown).toContain(hint);
     }
     step = follow(engine, step, ['広間へ戻る', '鍛冶の神ペトスの工房', '橋のたもとへ向かう']);
-    expect(step.state.params.p06).toBe(4);
+    expect(step.state.params.p06).toBe(3);
     step = choose(engine, step, '', 'DCBA');
     expect(step.state.scene).toBe('653');
     expect(step.state.flags).toContain('f48');
