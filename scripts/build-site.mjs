@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { buildScenarioAuthoringKit } from './build-scenario-authoring-kit.mjs';
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -100,18 +100,38 @@ const pageStart = (title) => `<!doctype html>
       </nav>
     </header>`;
 
+/** GitHub の自動アンカーに合わせた見出し ID（小文字にして記号を除き、空白を - にする） */
+const headingId = (text, used) => {
+  const base = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s/gu, '-');
+  const count = used.get(base) ?? 0;
+  used.set(base, count + 1);
+  return count === 0 ? base : `${base}-${count}`;
+};
+
 for (const { slug, title, source } of manuals) {
   const markdown = readFileSync(root(source), 'utf8');
-  const content = marked.parse(markdown, {
-    gfm: true,
-    async: false,
+  const used = new Map();
+  const md = new Marked({ gfm: true, async: false });
+  md.use({
     walkTokens(token) {
       if (token.type !== 'link') return;
       const [path, fragment] = token.href.split('#', 2);
       const target = manualLinks.get(path);
       if (target) token.href = fragment === undefined ? target : `${target}#${fragment}`;
     },
+    renderer: {
+      // 目次などのページ内リンクが効くよう、見出しに ID を付ける
+      heading({ tokens, depth, text }) {
+        const id = headingId(text, used);
+        return `<h${depth} id="${id}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+      },
+    },
   });
+  const content = md.parse(markdown);
   writeFileSync(
     `${manualSite}/${slug}.html`,
     `${pageStart(title)}

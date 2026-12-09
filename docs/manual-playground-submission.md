@@ -2,6 +2,11 @@
 
 [Playground入門・マニュアル案内へ戻る](manual-playground.md)
 
+**このページの内容**
+
+- [作品を提出する](#作品を提出する)
+  - [Playgroundから提出する](#playgroundから提出する)／[受付結果と公開](#受付結果と公開)／[GitHub Discussionsから提出する](#github-discussionsから提出する)
+
 ## 作品を提出する
 
 作品ができたら、まず［検査］と［試遊］で確認し、JSONやZIPのバックアップを保存してください。
