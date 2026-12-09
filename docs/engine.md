@@ -93,7 +93,7 @@ if (r.kind === 'moved') ({ state, global, events } = r);
 
 | HTML | 元の記法 | 内容 |
 | --- | --- | --- |
-| `<span style="color:blue">` | `%blue%`…`%/%` | 文字色 |
+| `<span style="color:var(--stext-color-blue, blue)">` | `%blue%`…`%/%` | 文字色。表示先で色を調整し、未設定時は元の色を使う |
 | `<span class="stext-secret">` | `%secret%`…`%/%` | 伏せ字（タップで表示。中の空行は `&nbsp;` の行にして段落を分けない） |
 | `<span class="stext-hidden">` | `%white%`…`%/%` | 見えない文字（選択すると見える） |
 | `<ruby>主<rp>（</rp><rt>ぬし</rt><rp>）</rp></ruby>` | `${主\|ぬし}` | ルビ |

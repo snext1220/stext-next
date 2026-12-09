@@ -29,6 +29,11 @@ describe('renderMarkdown', () => {
     expect(html).not.toContain('script');
     expect(html).not.toContain('onerror');
   });
+
+  it('preserves the engine’s context-sensitive colors through sanitization', () => {
+    const html = renderMarkdown('<span style="color:var(--stext-color-blue, blue)">青</span>');
+    expect(html).toContain('style="color:var(--stext-color-blue, blue)"');
+  });
 });
 
 describe('SceneText', () => {

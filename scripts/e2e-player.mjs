@@ -36,6 +36,85 @@ const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` }
 await page.goto(`${base}/#/library`);
 await page.waitForSelector('.book');
 check('書庫にシナリオが並ぶ', (await page.locator('.book').count()) > 20);
+check(
+  'ヘッダーのメニュー文字は14px',
+  (await page
+    .locator('.screens > .chip-btn')
+    .first()
+    .evaluate((el) => getComputedStyle(el).fontSize)) === '14px',
+);
+const sceneColorContrasts = await page.evaluate(() => {
+  const previousTheme = document.documentElement.getAttribute('data-theme');
+  const fixture = document.createElement('div');
+  fixture.innerHTML =
+    '<div class="page"><div class="prose"></div></div><div class="card"><div class="scene-action-scroll"><div class="prose"></div></div></div>';
+  document.body.append(fixture);
+  const luminance = (color) => {
+    const channels = color
+      .match(/[\d.]+/g)
+      .slice(0, 3)
+      .map(Number);
+    return channels.reduce((sum, channel, index) => {
+      const value = channel / 255;
+      const linear = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][index];
+    }, 0);
+  };
+  try {
+    const results = [];
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.setAttribute('data-theme', theme);
+      for (const surface of ['page', 'card']) {
+        const container = fixture.querySelector(`.${surface}`);
+        const prose = container.querySelector('.prose');
+        const background = luminance(getComputedStyle(container).backgroundColor);
+        for (const color of ['blue', 'red', 'purple']) {
+          const span = document.createElement('span');
+          span.style.color = `var(--stext-color-${color}, ${color})`;
+          prose.replaceChildren(span);
+          const foreground = luminance(getComputedStyle(span).color);
+          const ratio =
+            (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+          results.push({ theme, surface, color, ratio });
+        }
+      }
+    }
+    return results;
+  } finally {
+    fixture.remove();
+    if (previousTheme === null) document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', previousTheme);
+  }
+});
+check(
+  'シナリオの文字色は昼夜の本文と操作パネルでコントラスト比4.5以上',
+  sceneColorContrasts.length === 12 && sceneColorContrasts.every(({ ratio }) => ratio >= 4.5),
+  sceneColorContrasts
+    .map(({ theme, surface, color, ratio }) => `${theme}/${surface}/${color}: ${ratio.toFixed(2)}`)
+    .join(', '),
+);
+
+await page.setViewportSize({ width: 320, height: 568 });
+await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+await page.getByRole('button', { name: '案内所' }).click();
+await page.getByRole('button', { name: '資料館' }).click();
+check(
+  '狭い画面で文字を拡大してもメニューが画面内に収まる',
+  await page.evaluate(() => {
+    const menu = document.querySelector('.submenu-list-nested');
+    const bounds = menu.getBoundingClientRect();
+    return (
+      bounds.left >= 0 &&
+      bounds.right <= document.documentElement.clientWidth &&
+      bounds.top >= 0 &&
+      bounds.bottom <= innerHeight &&
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    );
+  }),
+);
+await page.keyboard.press('Escape');
+await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+await page.setViewportSize({ width: 1280, height: 900 });
 await shot('1-library');
 
 // 詳細を開き、キャラクター作成から冒険開始

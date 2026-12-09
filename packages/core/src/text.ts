@@ -116,7 +116,7 @@ function decorate(source: string): string {
           ? '&nbsp;<span class="stext-secret">'
           : kind === 'white'
             ? '&nbsp;<span class="stext-hidden">'
-            : `&nbsp;<span style="color:${kind}">`;
+            : `&nbsp;<span style="color:var(--stext-color-${kind}, ${kind})">`;
     }
   }
   return out + source.slice(last);

@@ -134,7 +134,7 @@
   "scenes": [
     {
       "id": "0",
-      "text": "分岐テスト\n\n${input?p01}\n\n${var?i01:name}：${var?i01:text}\n${var?m01:name}：${var?m01:element}：${var?m01:text}\n${var?r01:name}：${var?r01:level}：${var?r01:text}\n${var?p01:text}：${var?p01:value}\n${var?p02:text}：${var?p02:value}",
+      "text": "%red%aiueo%/%\n%blue%あいうえお%/%\n分岐テスト\n\n${input?p01}\n\n${var?i01:name}：${var?i01:text}\n${var?m01:name}：${var?m01:element}：${var?m01:text}\n${var?r01:name}：${var?r01:level}：${var?r01:text}\n${var?p01:text}：${var?p01:value}\n${var?p02:text}：${var?p02:value}",
       "choices": [
         {
           "label": "次へ（ステータステスト）",
@@ -358,7 +358,7 @@
     },
     {
       "id": "100",
-      "text": "${result?scepter}\n${result_rate?scepter}\n\n分岐として、\nf01&f02&f03、\nf01,f02,f03、\n!f01&f02&f03\n\nが用意してあります。\n\nフラグ入手でf01～f03を入手した後、\n\nボタンが出現するか確認してもらえますか。\n\n${var?p01:text}：${var?p01:value}\n${var?p02:text}：${var?p02:value}\n\n---",
+      "text": "%red%aiueo%/%\n%blue%あいうえお%/%\n${result?scepter}\n${result_rate?scepter}\n\n分岐として、\nf01&f02&f03、\nf01,f02,f03、\n!f01&f02&f03\n\nが用意してあります。\n\nフラグ入手でf01～f03を入手した後、\n\nボタンが出現するか確認してもらえますか。\n\n${var?p01:text}：${var?p01:value}\n${var?p02:text}：${var?p02:value}\n\n---",
       "choices": [
         {
           "label": "次へ",
@@ -436,6 +436,9 @@
         }
       ],
       "summary": "本文",
+      "enemies": [
+        "m02"
+      ],
       "effects": {
         "items": [
           "-i01"
@@ -562,7 +565,7 @@
     },
     {
       "id": "999",
-      "text": "+ ${title}\n+ ${name}\n\n![幕末ソーサリアン](add3.gif)",
+      "text": "%red%あいうえお%/%%blue%あいうえお%/%\n+ ${title}\n+ ${name}\n\n![幕末ソーサリアン](add3.gif)",
       "choices": [],
       "summary": "ルール"
     }

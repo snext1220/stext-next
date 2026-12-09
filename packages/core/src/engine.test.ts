@@ -136,9 +136,23 @@ describe('createEngine', () => {
     );
     const { state, global } = e.start(emptyGlobalState());
     expect(e.view(state, global).markdown).toBe(
-      '&nbsp;<span style="color:red">赤</span>&nbsp;と&nbsp;<span class="stext-hidden">透明</span>&nbsp;\n' +
-        '「&nbsp;<span class="stext-secret">一行目\n&nbsp;\n　&nbsp;<span style="color:blue">二行目</span>&nbsp;</span>&nbsp;」',
+      '&nbsp;<span style="color:var(--stext-color-red, red)">赤</span>&nbsp;と&nbsp;<span class="stext-hidden">透明</span>&nbsp;\n' +
+        '「&nbsp;<span class="stext-secret">一行目\n&nbsp;\n　&nbsp;<span style="color:var(--stext-color-blue, blue)">二行目</span>&nbsp;</span>&nbsp;」',
     );
+  });
+
+  it('keeps the original named color as a fallback for each scenario color', () => {
+    const e = createEngine(
+      scenario([
+        { id: '0', text: '%blue%青%/% %red%赤%/% %purple%紫%/%', choices: [], end: 'bad' },
+      ]),
+      { random: fixed(0) },
+    );
+    const { state, global } = e.start(emptyGlobalState());
+    const markdown = e.view(state, global).markdown;
+    for (const color of ['blue', 'red', 'purple']) {
+      expect(markdown).toContain(`style="color:var(--stext-color-${color}, ${color})"`);
+    }
   });
 
   it('applies effects in the legacy order and clamps parameters', () => {
