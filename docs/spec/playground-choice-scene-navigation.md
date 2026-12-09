@@ -38,5 +38,6 @@ Playground の［シーン］タブで、折り畳んだ選択肢から遷移先
 
 ## 関連資料
 
+- [Playground のシーン ID 順移動仕様](./playground-scene-id-navigation.md)
 - [Playground のシナリオ作成マニュアル](../manual-playground-authoring.md)
 - [Playground の編集・試遊改善要望](./playground-authoring-testplay-improvements.md)

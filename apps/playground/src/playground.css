@@ -256,10 +256,18 @@ body {
   display: grid;
   gap: 12px;
 }
+.pg-scene-id-navigation {
+  display: flex;
+  margin-left: auto;
+  gap: 6px;
+}
 .pg-row {
   display: grid;
   grid-template-columns: minmax(0, 14em) minmax(0, 1fr);
   gap: 10px;
+}
+.pg-row > .pg-field:first-child > .pg-inline {
+  max-width: 14rem;
 }
 .pg-grid {
   display: grid;
@@ -1180,6 +1188,9 @@ body {
   }
   .pg-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-row > .pg-field:first-child > .pg-inline {
+    max-width: none;
   }
   .flow .react-flow__minimap {
     display: none;

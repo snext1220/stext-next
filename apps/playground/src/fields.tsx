@@ -34,10 +34,12 @@ export function Field({
   hint,
   children,
   wide,
+  labelEnd,
 }: Common & {
   hint?: ReactNode;
   children: (id: string) => ReactNode;
   wide?: boolean;
+  labelEnd?: ReactNode;
 }) {
   const id = useId();
   const openHelp = useHelp();
@@ -48,6 +50,7 @@ export function Field({
           {label}
         </label>
         {help && <HelpButton topic={help} />}
+        {labelEnd}
       </div>
       {children(id)}
       {hint && <div className="pg-hint">{hint}</div>}

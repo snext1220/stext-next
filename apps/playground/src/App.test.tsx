@@ -351,6 +351,36 @@ it('opens a choice destination and synchronizes scene selection and flow without
   expect(screen.getByTitle<HTMLButtonElement>('元に戻す（Ctrl+Z）').disabled).toBe(true);
 });
 
+it('navigates in scene ID order and synchronizes the editor and flow without editing', async () => {
+  await seedProjects([
+    {
+      ...emptyScenario('ID順の移動'),
+      scenes: [
+        { id: '0', text: '出発', choices: [] },
+        { id: '10', text: '到着', choices: [] },
+      ],
+    },
+  ]);
+  const { App } = await import('./App.js');
+  const { container } = render(<App />);
+  await screen.findByDisplayValue('ID順の移動');
+  const body = container.querySelector<HTMLDivElement>('.pg-side-body')!;
+  body.scrollTop = 500;
+  fireEvent.click(screen.getByRole('button', { name: 'ID順で次のシーン' }));
+
+  expect(screen.getByLabelText<HTMLInputElement>('シーン ID').value).toBe('10');
+  expect(screen.getByLabelText<HTMLSelectElement>('編集するシーン').value).toBe('10');
+  expect(screen.getByLabelText<HTMLTextAreaElement>('本文').value).toBe('到着');
+  expect(screen.getByTestId('flow-snapshot').getAttribute('data-selected')).toBe('10');
+  expect(screen.getByTestId('flow-snapshot').getAttribute('data-focus-request')).toBe('10');
+  expect(body.scrollTop).toBe(0);
+  expect(screen.getByTitle<HTMLButtonElement>('元に戻す（Ctrl+Z）').disabled).toBe(true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'ID順で前のシーン' }));
+  expect(screen.getByLabelText<HTMLInputElement>('シーン ID').value).toBe('0');
+  expect(screen.getByTitle<HTMLButtonElement>('元に戻す（Ctrl+Z）').disabled).toBe(true);
+});
+
 it('returns the scene panel to the top for each scene selection method', async () => {
   await seedProjects([
     {

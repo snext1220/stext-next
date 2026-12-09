@@ -32,21 +32,22 @@ export function findScene(s: Scenario, id: string): Scene | undefined {
   return s.scenes.find((x) => x.id === id);
 }
 
+export function compareSceneIds(a: string, b: string): number {
+  const difference = Number(a) - Number(b);
+  return (
+    (Number.isFinite(difference) ? difference : 0) ||
+    a.localeCompare(b, 'ja', { numeric: true }) ||
+    a.localeCompare(b, 'ja')
+  );
+}
+
 export function sceneSelectionGroups(s: Scenario): { title: string; scenes: Scene[] }[] {
-  const compareIds = (a: string, b: string) => {
-    const difference = Number(a) - Number(b);
-    return (
-      (Number.isFinite(difference) ? difference : 0) ||
-      a.localeCompare(b, 'ja', { numeric: true }) ||
-      a.localeCompare(b, 'ja')
-    );
-  };
-  const scenes = [...s.scenes].sort((a, b) => compareIds(a.id, b.id));
+  const scenes = [...s.scenes].sort((a, b) => compareSceneIds(a.id, b.id));
   const assigned = new Set<string>();
   const isValidBound = (id: string) => /^-?\d+$/.test(id) && Number.isSafeInteger(Number(id));
   const groups = s.groups
     .filter(({ start, end }) => isValidBound(start) && isValidBound(end))
-    .sort((a, b) => compareIds(a.start, b.start))
+    .sort((a, b) => compareSceneIds(a.start, b.start))
     .map((group) => ({
       title: group.title,
       scenes: scenes.filter((scene) => {

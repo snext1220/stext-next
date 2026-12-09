@@ -715,6 +715,49 @@ describe('SceneEditor choice destination navigation', () => {
   });
 });
 
+describe('SceneEditor ID-order navigation', () => {
+  it('navigates through existing scenes in ID order across groups without editing', () => {
+    const initial: DraftScenario = {
+      ...scenario,
+      groups: [
+        { title: '後半', start: '10', end: '20' },
+        { title: '前半', start: '0', end: '2' },
+      ],
+      scenes: ['20', '2', '0', '10'].map((id) => ({ id, text: '', choices: [] })),
+    };
+    const onNavigate = vi.fn();
+    const onChange = vi.fn();
+    const props = {
+      scenario: initial,
+      scene: initial.scenes[1]!,
+      onChange,
+      onRenamed: vi.fn(),
+      onNavigate,
+      onDelete: vi.fn(),
+      onAddScene: vi.fn(),
+    };
+    const { rerender } = render(<SceneEditor {...props} />);
+    const previous = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'ID順で前のシーン' });
+    const next = () => screen.getByRole<HTMLButtonElement>('button', { name: 'ID順で次のシーン' });
+
+    fireEvent.click(previous());
+    fireEvent.click(next());
+    expect(onNavigate.mock.calls).toEqual([['0'], ['10']]);
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(<SceneEditor {...props} scene={initial.scenes[2]!} />);
+    expect(previous().disabled).toBe(true);
+    expect(next().disabled).toBe(false);
+    rerender(<SceneEditor {...props} scene={initial.scenes[0]!} />);
+    expect(previous().disabled).toBe(false);
+    expect(next().disabled).toBe(true);
+    rerender(<SceneEditor {...props} scenario={scenario} scene={scenario.scenes[0]!} />);
+    expect(previous().disabled).toBe(true);
+    expect(next().disabled).toBe(true);
+  });
+});
+
 describe('SceneEditor previous scene navigation', () => {
   it('disables previous-scene navigation when no other scene links here', () => {
     render(

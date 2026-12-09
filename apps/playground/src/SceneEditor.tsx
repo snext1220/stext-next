@@ -10,7 +10,7 @@ import {
   type DraftScenario as Scenario,
   type DraftScene as Scene,
 } from '@stext/schema';
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   Field,
   SelectField,
@@ -22,7 +22,14 @@ import {
   type TextAreaToolbarItem,
 } from './fields.js';
 import { HelpButton } from './help/HelpPanel.js';
-import { moveChoice, removeChoice, updateChoice, updateScene, renameScene } from './model.js';
+import {
+  compareSceneIds,
+  moveChoice,
+  removeChoice,
+  updateChoice,
+  updateScene,
+  renameScene,
+} from './model.js';
 
 /** 本文に挿入・適用する Markdown とマクロ */
 const TEXT_TOOLBAR = [
@@ -185,6 +192,13 @@ export function SceneEditor({
   const [destinationChoice, setDestinationChoice] = useState<Choice | null>(null);
   const [showPreviousSceneDialog, setShowPreviousSceneDialog] = useState(false);
   const predecessors = findPreviousScenes(scenario, scene.id);
+  const sortedScenes = useMemo(
+    () => [...scenario.scenes].sort((a, b) => compareSceneIds(a.id, b.id)),
+    [scenario.scenes],
+  );
+  const sceneIndex = sortedScenes.findIndex((candidate) => candidate.id === scene.id);
+  const previousById = sceneIndex > 0 ? sortedScenes[sceneIndex - 1] : undefined;
+  const nextById = sceneIndex >= 0 ? sortedScenes[sceneIndex + 1] : undefined;
   const openDestination = (choice: Choice) => {
     const candidates = choiceDestinations(choice, scenario);
     setNavigationNotice(null);
@@ -267,7 +281,34 @@ export function SceneEditor({
         />
       )}
       <div className="pg-row">
-        <Field label="シーン ID" help="scene.id" hint={renameError}>
+        <Field
+          label="シーン ID"
+          help="scene.id"
+          hint={renameError}
+          wide
+          labelEnd={
+            <div className="pg-scene-id-navigation">
+              <button
+                type="button"
+                aria-label="ID順で前のシーン"
+                title="ID順で前のシーン"
+                disabled={!previousById}
+                onClick={() => previousById && onNavigate(previousById.id)}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                aria-label="ID順で次のシーン"
+                title="ID順で次のシーン"
+                disabled={!nextById}
+                onClick={() => nextById && onNavigate(nextById.id)}
+              >
+                →
+              </button>
+            </div>
+          }
+        >
           {(id) => (
             <span className="pg-inline">
               <input id={id} value={newId} onChange={(ev) => setNewId(ev.target.value)} />
