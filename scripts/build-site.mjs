@@ -15,7 +15,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import createDOMPurify from 'dompurify';
+import { JSDOM } from 'jsdom';
 import { Marked } from 'marked';
 import { buildScenarioAuthoringKit } from './build-scenario-authoring-kit.mjs';
 
@@ -23,6 +26,9 @@ const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const site = root('site');
 const player = root('apps/player/dist');
 const playground = root('apps/playground/dist');
+const siteBaseUrl = 'https://snext1220.github.io/stext-next/';
+const scenarioPurifier = createDOMPurify(new JSDOM('').window);
+const scenarioMarkdown = new Marked({ breaks: true, gfm: true, async: false });
 const manuals = [
   { slug: 'player', title: 'ソーサリアン NText の遊び方', source: 'docs/manual-player.md' },
   { slug: 'playground', title: 'Playground入門', source: 'docs/manual-playground.md' },
@@ -61,6 +67,21 @@ const manuals = [
 const manualLinks = new Map(
   manuals.map(({ source, slug }) => [source.replace(/^docs\//, ''), `${slug}.html`]),
 );
+const escapeHtml = (value) =>
+  String(value).replace(/[&<>"']/g, (char) => {
+    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return entities[char];
+  });
+const renderPrologue = (markdown) => {
+  const source = markdown
+    .replace(/^[ \t]*-{2}[ \t]*$/gm, '\n\n---\n\n')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+  const html = scenarioMarkdown.parse(source);
+  return scenarioPurifier.sanitize(html, {
+    ADD_TAGS: ['stext-input', 'ruby', 'rt', 'rp'],
+    ADD_ATTR: ['param', 'value', 'data-effect', 'target'],
+  });
+};
 
 for (const dist of [player, playground]) {
   if (!existsSync(`${dist}/index.html`)) {
@@ -166,4 +187,110 @@ writeFileSync(
 </html>
 `,
 );
-console.log(`site/ を作りました（プレイヤー、playground/、prototype/、schema/、manual/）`);
+
+const scenarioIndex = JSON.parse(readFileSync(`${site}/scenarios/index.json`, 'utf8'));
+if (!Array.isArray(scenarioIndex)) {
+  throw new Error('scenarios/index.json は配列である必要があります');
+}
+const publicScenarios = scenarioIndex.filter((entry) => entry.listed && !entry.unpublished);
+const scenarioRoot = resolve(site, 'scenarios');
+const scenarioStylesheetLinks = [
+  ...playerStyles.map((file) => `<link rel="stylesheet" href="../../_app/${file}" />`),
+  '<link rel="stylesheet" href="../../manual/manual.css" />',
+].join('\n    ');
+for (const entry of publicScenarios) {
+  if (
+    typeof entry.id !== 'string' ||
+    entry.id.length === 0 ||
+    entry.id === '.' ||
+    entry.id === '..' ||
+    entry.id.includes('/') ||
+    entry.id.includes('\\')
+  ) {
+    throw new Error(`シナリオ ID が不正です: ${entry.id}`);
+  }
+  const scenarioDir = resolve(scenarioRoot, entry.id);
+  if (!scenarioDir.startsWith(`${scenarioRoot}${sep}`)) {
+    throw new Error(`シナリオの出力先が不正です: ${entry.id}`);
+  }
+  if (!existsSync(`${scenarioDir}/scenario.json`)) {
+    throw new Error(`公開シナリオの JSON がありません: ${entry.id}`);
+  }
+  const pagePath = `${scenarioDir}/index.html`;
+  if (existsSync(pagePath)) {
+    throw new Error(`紹介ページの出力先が既にあります: ${entry.id}`);
+  }
+  const scenarioUrl = `${siteBaseUrl}scenarios/${encodeURIComponent(entry.id)}/`;
+  const description = [...(entry.comment ?? entry.title)].slice(0, 160).join('');
+  const imagePath = `${scenarioDir}/capture/intro.png`;
+  const image = existsSync(imagePath)
+    ? `<img src="${scenarioUrl}capture/intro.png" alt="${escapeHtml(entry.title)}">`
+    : '';
+  const prologue = entry.prologue
+    ? renderPrologue(entry.prologue)
+    : entry.comment
+      ? `<p>${escapeHtml(entry.comment)}</p>`
+      : '';
+  const series = entry.series ? `<p class="eyebrow">${escapeHtml(entry.series)}</p>` : '';
+  const author = entry.author ? `<p class="by">${escapeHtml(entry.author)} 作</p>` : '';
+  writeFileSync(
+    pagePath,
+    `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="${escapeHtml(description)}" />
+    <link rel="canonical" href="${scenarioUrl}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="${escapeHtml(entry.title)} | SORCERIAN NText" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    ${image ? `<meta property="og:image" content="${scenarioUrl}capture/intro.png" />` : ''}
+    <title>${escapeHtml(entry.title)} | SORCERIAN NText</title>
+    ${scenarioStylesheetLinks}
+  </head>
+  <body class="manual-page">
+    <header class="topbar">
+      <nav class="topbar-in">
+        <a class="brand" href="${siteBaseUrl}">SORCERIAN NText</a>
+        <a href="${siteBaseUrl}">書庫へ戻る</a>
+      </nav>
+    </header>
+    <main class="shell">
+      <article class="parchment">
+        <div class="page manual-content">
+          ${series}
+          <h1>${escapeHtml(entry.title)}</h1>
+          ${author}
+          <div class="prose">${image}${prologue}</div>
+          <p><a class="btn" href="${siteBaseUrl}#/create/${encodeURIComponent(entry.id)}">このシナリオを遊ぶ</a></p>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>
+`,
+  );
+}
+
+const sitemapUrls = [
+  siteBaseUrl,
+  `${siteBaseUrl}playground/`,
+  `${siteBaseUrl}manual/`,
+  ...manuals.map(({ slug }) => `${siteBaseUrl}manual/${slug}.html`),
+  `${siteBaseUrl}prototype/design/index.html`,
+  ...publicScenarios.map(({ id }) => `${siteBaseUrl}scenarios/${encodeURIComponent(id)}/`),
+];
+writeFileSync(
+  `${site}/sitemap.xml`,
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...sitemapUrls.map((url) => `  <url><loc>${url}</loc></url>`),
+    '</urlset>',
+    '',
+  ].join('\n'),
+);
+console.log(
+  `site/ を作りました（プレイヤー、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml）`,
+);

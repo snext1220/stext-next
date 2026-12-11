@@ -18,6 +18,8 @@
 - **公開 URL（GitHub Pages）**
   - プレイヤー：https://snext1220.github.io/stext-next/
   - Playground：https://snext1220.github.io/stext-next/playground/
+  - サイトマップ：https://snext1220.github.io/stext-next/sitemap.xml
+  - シナリオ紹介ページ：`https://snext1220.github.io/stext-next/scenarios/<id>/`
   - マニュアル一覧：https://snext1220.github.io/stext-next/manual/
   - プレイヤーのマニュアル：https://snext1220.github.io/stext-next/manual/player.html
   - Playgroundのマニュアル：https://snext1220.github.io/stext-next/manual/playground.html

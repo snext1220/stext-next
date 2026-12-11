@@ -56,7 +56,37 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
     }
     mkdirSync(path.join(fixture, 'apps', 'player', 'dist', '_app'));
     writeFileSync(path.join(fixture, 'apps', 'player', 'dist', '_app', 'style.css'), '');
-    mkdirSync(path.join(fixture, 'prototype'));
+    const scenarioDist = path.join(fixture, 'apps', 'player', 'dist', 'scenarios');
+    mkdirSync(path.join(scenarioDist, 'demo', 'capture'), { recursive: true });
+    writeFileSync(
+      path.join(scenarioDist, 'index.json'),
+      JSON.stringify([
+        {
+          id: 'demo',
+          title: 'Demo & Quest',
+          listed: true,
+          author: 'A <B>',
+          series: 'Series',
+          comment: 'A short description',
+          prologue: '**Bold opening**\n\n<script>alert(1)</script><p class="award">Beginning</p>',
+          scenes: 1,
+          results: 0,
+        },
+        { id: 'hidden', title: 'Hidden', listed: false, scenes: 1, results: 0 },
+        {
+          id: 'upcoming',
+          title: 'Upcoming',
+          listed: true,
+          unpublished: true,
+          scenes: 1,
+          results: 0,
+        },
+      ]),
+    );
+    writeFileSync(path.join(scenarioDist, 'demo', 'scenario.json'), '{}');
+    writeFileSync(path.join(scenarioDist, 'demo', 'capture', 'intro.png'), '');
+    mkdirSync(path.join(fixture, 'prototype', 'design'), { recursive: true });
+    writeFileSync(path.join(fixture, 'prototype', 'design', 'index.html'), '');
     mkdirSync(path.join(fixture, 'schema'));
 
     execFileSync(process.execPath, [path.join(fixture, 'scripts', 'build-site.mjs')]);
@@ -107,6 +137,30 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
         assert.doesNotThrow(() => readFileSync(path.join(manualDir, image)));
       }
     }
+    const sitemap = readFileSync(path.join(fixture, 'site', 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+    assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+    for (const url of [
+      'https://snext1220.github.io/stext-next/',
+      'https://snext1220.github.io/stext-next/playground/',
+      'https://snext1220.github.io/stext-next/manual/',
+      ...['player', 'ai-authoring', ...slugs].map(
+        (slug) => `https://snext1220.github.io/stext-next/manual/${slug}.html`,
+      ),
+      'https://snext1220.github.io/stext-next/prototype/design/index.html',
+      'https://snext1220.github.io/stext-next/scenarios/demo/',
+    ]) {
+      assert.ok(sitemap.includes(`<loc>${url}</loc>`));
+    }
+    assert.doesNotMatch(sitemap, /\/scenarios\/(?:hidden|upcoming)\//);
+    const scenarioPage = readFileSync(
+      path.join(fixture, 'site', 'scenarios', 'demo', 'index.html'),
+      'utf8',
+    );
+    assert.match(scenarioPage, /<title>Demo &amp; Quest \| SORCERIAN NText<\/title>/);
+    assert.match(scenarioPage, /<p class="award">Beginning<\/p>/);
+    assert.doesNotMatch(scenarioPage, /<script|alert\(1\)/);
+    assert.match(scenarioPage, /https:\/\/snext1220\.github\.io\/stext-next\/#\/create\/demo/);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

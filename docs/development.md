@@ -24,6 +24,8 @@ npm run dev        # プレイヤーアプリの開発サーバー（http://loca
 | `VITE_SCENARIO_BASE` | シナリオの配信元（既定はビルド結果の `scenarios/`。`<id>/scenario.json` と、挿絵・BGM もここから読む） |
 | `VITE_PLAYGROUND_URL` | 投稿の画面の「Playground を開く」のリンク先（既定はプレイヤーの隣の `playground/`。開発サーバーで試すときは `http://localhost:5174/` を指定） |
 
+Player は本番ビルドでのみ Google タグ マネージャー（コンテナ ID `GTM-KG6JQDWX`）を読み込みます。GA4 の測定 ID は GTM 側の Google タグに設定します。Player はハッシュで画面遷移するため、画面ごとの `page_view` を計測する場合は GTM の履歴変更トリガーを設定し、GA4 側の自動履歴計測との二重送信を避けてください。Playground とマニュアルは計測対象外です。
+
 ### 管理者向けのローカルファイル反映
 
 Playgroundの［エクスポート…］内にある［ローカルファイル連携］から、手元の `scenarios/<id>/scenario.json` を選び、［ローカルへ反映］で編集内容を書き戻せます。File System Access APIを使うため、対応するChrome／EdgeなどとHTTPSまたはlocalhostが必要です。GitHub Pagesからも利用でき、ローカルサーバーやGitHub認証情報は不要です。
