@@ -20,6 +20,7 @@ Playgroundは、ブラウザーで動く「ソーサリアン NText」のシナ�
 | AIと一緒にシナリオを作る | [AIとシナリオを作ろう](manual-ai-authoring.md) |
 | 設定を検査し、試遊する | [検査と試遊](manual-playground-check-play.md) |
 | 条件分岐や敵を設定し、編集機能を使う | [シナリオの編集](manual-playground-authoring.md) |
+| パラメーター・実績・グループ・ライセンスを使う | [シナリオの編集（上級編）](manual-playground-advanced.md) |
 | 画像・音声を登録する | [画像・音声素材](manual-playground-assets.md) |
 | 保存・バックアップ、分冊編集、旧版からの移行 | [保存とエクスポート](manual-playground-save-export.md) |
 | 作品を提出する | [作品の提出](manual-playground-submission.md) |

@@ -38,6 +38,11 @@ const manuals = [
     source: 'docs/manual-playground-authoring.md',
   },
   {
+    slug: 'playground-advanced',
+    title: 'Playground：シナリオの編集（上級編）',
+    source: 'docs/manual-playground-advanced.md',
+  },
+  {
     slug: 'playground-assets',
     title: 'Playground：画像・音声素材',
     source: 'docs/manual-playground-assets.md',

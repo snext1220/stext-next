@@ -84,6 +84,7 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       'playground',
       'playground-check-play',
       'playground-authoring',
+      'playground-advanced',
       'playground-assets',
       'playground-save-export',
       'playground-submission',
