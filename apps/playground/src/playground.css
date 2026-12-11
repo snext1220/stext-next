@@ -53,6 +53,9 @@ body {
   flex-wrap: wrap;
   gap: 6px;
 }
+.pg-menu a {
+  text-decoration: none;
+}
 .pg :where(button:not(.react-flow__controls-button)),
 .pg .pg-button,
 .pg select {
