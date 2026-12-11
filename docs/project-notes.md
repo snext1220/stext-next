@@ -20,6 +20,9 @@
   - Playground：https://snext1220.github.io/stext-next/playground/
   - サイトマップ：https://snext1220.github.io/stext-next/sitemap.xml
   - シナリオ紹介ページ：`https://snext1220.github.io/stext-next/scenarios/<id>/`
+  - 制作工房：https://snext1220.github.io/stext-next/post/
+  - ソーサリアン NText とは：https://snext1220.github.io/stext-next/about/
+  - 歴史展示室：https://snext1220.github.io/stext-next/links/
   - マニュアル一覧：https://snext1220.github.io/stext-next/manual/
   - プレイヤーのマニュアル：https://snext1220.github.io/stext-next/manual/player.html
   - Playgroundのマニュアル：https://snext1220.github.io/stext-next/manual/playground.html

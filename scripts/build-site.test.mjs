@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -19,7 +20,7 @@ import { test } from 'vitest';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
-test('公開マニュアルを生成し、ページ間リンクと画像を公開先に解決する', () => {
+test('公開ページを生成し、サイトマップとページ内リンクを確認する', () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'stext-manual-'));
   try {
     mkdirSync(path.join(fixture, 'scripts'));
@@ -36,6 +37,12 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       path.join(fixture, 'scenario-authoring-kit'),
       { recursive: true },
     );
+    for (const directory of ['scenarios', 'assets']) {
+      mkdirSync(path.join(fixture, directory));
+      writeFileSync(path.join(fixture, directory, 'must-not-copy.txt'), '');
+    }
+    cpSync(path.join(root, 'package.json'), path.join(fixture, 'package.json'));
+    cpSync(path.join(root, 'workspace-aliases.ts'), path.join(fixture, 'workspace-aliases.ts'));
     const docs = path.join(fixture, 'docs');
     mkdirSync(docs);
     for (const file of readdirSync(path.join(root, 'docs'))) {
@@ -49,6 +56,22 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       '\n[section](manual-playground-save-export.md#example)\n[external](https://example.com/)\n',
     );
     symlinkSync(path.join(root, 'node_modules'), path.join(fixture, 'node_modules'), 'junction');
+    const playerApp = path.join(fixture, 'apps', 'player');
+    mkdirSync(playerApp, { recursive: true });
+    cpSync(path.join(root, 'apps', 'player', 'src'), path.join(playerApp, 'src'), {
+      recursive: true,
+    });
+    cpSync(
+      path.join(root, 'apps', 'player', 'vite.config.ts'),
+      path.join(playerApp, 'vite.config.ts'),
+    );
+    for (const workspace of ['convert', 'core', 'schema', 'ui']) {
+      cpSync(
+        path.join(root, 'packages', workspace, 'src'),
+        path.join(fixture, 'packages', workspace, 'src'),
+        { recursive: true },
+      );
+    }
     for (const app of ['player', 'playground']) {
       const dist = path.join(fixture, 'apps', app, 'dist');
       mkdirSync(dist, { recursive: true });
@@ -149,10 +172,19 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       ),
       'https://snext1220.github.io/stext-next/prototype/design/index.html',
       'https://snext1220.github.io/stext-next/scenarios/demo/',
+      'https://snext1220.github.io/stext-next/post/',
+      'https://snext1220.github.io/stext-next/about/',
+      'https://snext1220.github.io/stext-next/links/',
     ]) {
       assert.ok(sitemap.includes(`<loc>${url}</loc>`));
     }
     assert.doesNotMatch(sitemap, /\/scenarios\/(?:hidden|upcoming)\//);
+    for (const directory of ['scenarios', 'assets']) {
+      assert.equal(
+        existsSync(path.join(fixture, 'apps', 'player', 'dist', directory, 'must-not-copy.txt')),
+        false,
+      );
+    }
     const scenarioPage = readFileSync(
       path.join(fixture, 'site', 'scenarios', 'demo', 'index.html'),
       'utf8',
@@ -164,7 +196,26 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
     assert.match(scenarioPage, /https:\/\/snext1220\.github\.io\/stext-next\/#\/create\/demo/);
     const manualCss = readFileSync(path.join(manualDir, 'manual.css'), 'utf8');
     assert.match(manualCss, /\.scenario-intro \.manual-content a\.btn\s*\{/);
+    for (const [slug, title] of [
+      ['post', '制作工房（シナリオを投稿する）'],
+      ['about', 'ソーサリアン NText とは'],
+      ['links', '歴史展示室'],
+    ]) {
+      const page = readFileSync(path.join(fixture, 'site', slug, 'index.html'), 'utf8');
+      assert.match(
+        page,
+        new RegExp(
+          `<link rel="canonical" href="https://snext1220\\.github\\.io/stext-next/${slug}/"`,
+        ),
+      );
+      assert.ok(page.includes(`<h1 class="page-title">${title}</h1>`));
+      assert.ok(page.includes(`href="https://snext1220.github.io/stext-next/#/${slug}"`));
+      assert.doesNotMatch(page, /<button\b/);
+      assert.doesNotMatch(page, /href="#\//);
+      const content = page.match(/<main class="shell">([\s\S]*?)<\/main>/)?.[1] ?? '';
+      assert.doesNotMatch(content, /(?:href|src)="\.\.?\//);
+    }
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
-}, 15000);
+}, 60000);

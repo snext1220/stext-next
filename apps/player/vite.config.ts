@@ -40,14 +40,16 @@ function serveDir(prefix: string, dir: string): Plugin['configureServer'] {
 /** リポジトリのディレクトリを開発サーバーで配信し、ビルド結果にも含める（scenarios/、assets/） */
 function publish(name: string, dir: string): Plugin {
   let outDir = 'dist';
+  let shouldCopyAssets = false;
   return {
     name: `stext-${name}`,
     configResolved(config) {
       outDir = config.build.outDir;
+      shouldCopyAssets = config.command === 'build';
     },
     configureServer: serveDir(`/${name}`, dir),
     closeBundle() {
-      if (existsSync(dir)) cpSync(dir, join(outDir, name), { recursive: true });
+      if (shouldCopyAssets && existsSync(dir)) cpSync(dir, join(outDir, name), { recursive: true });
     },
   };
 }

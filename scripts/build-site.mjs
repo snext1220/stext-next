@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 import createDOMPurify from 'dompurify';
 import { JSDOM } from 'jsdom';
 import { Marked } from 'marked';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { buildScenarioAuthoringKit } from './build-scenario-authoring-kit.mjs';
 
 const root = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -29,6 +32,11 @@ const playground = root('apps/playground/dist');
 const siteBaseUrl = 'https://snext1220.github.io/stext-next/';
 const scenarioPurifier = createDOMPurify(new JSDOM('').window);
 const scenarioMarkdown = new Marked({ breaks: true, gfm: true, async: false });
+const appPages = [
+  { slug: 'post', source: '/src/screens/Post.tsx', exportName: 'Post' },
+  { slug: 'about', source: '/src/screens/About.tsx', exportName: 'About' },
+  { slug: 'links', source: '/src/screens/Links.tsx', exportName: 'Links' },
+];
 const manuals = [
   { slug: 'player', title: 'ソーサリアン NText の遊び方', source: 'docs/manual-player.md' },
   { slug: 'playground', title: 'Playground入門', source: 'docs/manual-playground.md' },
@@ -273,6 +281,107 @@ for (const entry of publicScenarios) {
   );
 }
 
+const appStylesheetLinks = [
+  ...playerStyles.map((file) => `<link rel="stylesheet" href="../_app/${file}" />`),
+  '<link rel="stylesheet" href="../manual/manual.css" />',
+].join('\n    ');
+const resolveSiteUrl = (value) => {
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value) || value.startsWith('#')) return value;
+  return value.startsWith('/')
+    ? `${siteBaseUrl}${value.slice(1)}`
+    : new URL(value, siteBaseUrl).href;
+};
+const vite = await createServer({
+  root: root('apps/player'),
+  configFile: root('apps/player/vite.config.ts'),
+  server: { middlewareMode: true },
+  appType: 'custom',
+  logLevel: 'error',
+});
+try {
+  for (const { slug, source, exportName } of appPages) {
+    const module = await vite.ssrLoadModule(source);
+    const Component = module[exportName];
+    if (typeof Component !== 'function') {
+      throw new Error(`${source} に ${exportName} コンポーネントがありません`);
+    }
+    const dom = new JSDOM(
+      `<!doctype html><html><body>${renderToStaticMarkup(React.createElement(Component))}</body></html>`,
+    );
+    try {
+      const { document } = dom.window;
+      const content = document.querySelector('.doc-page');
+      const title = content?.querySelector('.page-title')?.textContent?.trim();
+      const description = content?.querySelector('.lede')?.textContent?.trim();
+      if (!content || !title || !description) {
+        throw new Error(`${source} から静的ページの見出しまたは説明文を取得できません`);
+      }
+      for (const image of document.querySelectorAll('img[src]')) {
+        const src = image.getAttribute('src');
+        if (src) image.setAttribute('src', resolveSiteUrl(src));
+      }
+      for (const link of document.querySelectorAll('a[href]')) {
+        const href = link.getAttribute('href');
+        if (href?.startsWith('#/')) {
+          link.setAttribute('href', `${siteBaseUrl}${href}`);
+        } else if (href && !href.startsWith('#')) {
+          link.setAttribute('href', resolveSiteUrl(href));
+        }
+      }
+      for (const trigger of document.querySelectorAll('button.image-preview-trigger')) {
+        const image = trigger.querySelector('img');
+        const src = image?.getAttribute('src');
+        if (!image || !src) {
+          throw new Error(`${source} の画像プレビューに画像がありません`);
+        }
+        const link = document.createElement('a');
+        link.setAttribute('class', trigger.className);
+        link.setAttribute('href', src);
+        const label = trigger.getAttribute('aria-label');
+        if (label) link.setAttribute('aria-label', label);
+        link.append(image.cloneNode(true));
+        trigger.replaceWith(link);
+      }
+      const url = `${siteBaseUrl}${slug}/`;
+      const staticContent = content.outerHTML;
+      const pageDir = `${site}/${slug}`;
+      mkdirSync(pageDir, { recursive: true });
+      writeFileSync(
+        `${pageDir}/index.html`,
+        `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="${escapeHtml(description)}" />
+    <link rel="canonical" href="${url}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="${url}" />
+    <meta property="og:title" content="${escapeHtml(title)} | SORCERIAN NText" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <title>${escapeHtml(title)} | SORCERIAN NText</title>
+    ${appStylesheetLinks}
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-in">
+        <a class="brand" href="${siteBaseUrl}">SORCERIAN NText</a>
+        <a href="${siteBaseUrl}#/${slug}">アプリ版を開く</a>
+      </div>
+    </header>
+    <main class="shell">${staticContent}</main>
+  </body>
+</html>
+`,
+      );
+    } finally {
+      dom.window.close();
+    }
+  }
+} finally {
+  await vite.close();
+}
+
 const sitemapUrls = [
   siteBaseUrl,
   `${siteBaseUrl}playground/`,
@@ -280,6 +389,7 @@ const sitemapUrls = [
   ...manuals.map(({ slug }) => `${siteBaseUrl}manual/${slug}.html`),
   `${siteBaseUrl}prototype/design/index.html`,
   ...publicScenarios.map(({ id }) => `${siteBaseUrl}scenarios/${encodeURIComponent(id)}/`),
+  ...appPages.map(({ slug }) => `${siteBaseUrl}${slug}/`),
 ];
 writeFileSync(
   `${site}/sitemap.xml`,
@@ -292,5 +402,5 @@ writeFileSync(
   ].join('\n'),
 );
 console.log(
-  `site/ を作りました（プレイヤー、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml）`,
+  `site/ を作りました（プレイヤー、案内ページ、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml）`,
 );
