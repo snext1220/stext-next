@@ -103,6 +103,23 @@ async function seedProjects(scenarios: unknown[]) {
   });
 }
 
+it('opens the Playground manual in a separate tab from the header', async () => {
+  await seedProjects([emptyScenario('マニュアルリンク')]);
+  const { App } = await import('./App.js');
+  const { HelpProvider } = await import('./help/HelpPanel.js');
+  render(
+    <HelpProvider>
+      <App />
+    </HelpProvider>,
+  );
+
+  const manual = await screen.findByRole('link', { name: 'マニュアル' });
+  expect(manual.getAttribute('href')).toBe('../manual/playground.html');
+  expect(manual.getAttribute('target')).toBe('_blank');
+  expect(manual.getAttribute('rel')).toBe('noopener noreferrer');
+  expect(manual.nextElementSibling?.textContent?.trim()).toBe('ヘルプ');
+});
+
 it('prevents Backspace navigation only outside editable fields in the editor', async () => {
   await seedProjects([emptyScenario('編集中の作品')]);
   const { App } = await import('./App.js');

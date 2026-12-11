@@ -754,6 +754,14 @@ export function App() {
           >
             ↷
           </button>
+          <a
+            className="pg-button"
+            href="../manual/playground.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            マニュアル
+          </a>
           {openHelp && (
             <button type="button" onClick={() => openHelp(HELP_INDEX)}>
               ヘルプ
