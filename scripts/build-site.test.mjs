@@ -99,10 +99,11 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
     // 見出しには GitHub と同じ規則の ID が付く（記号を除き、小文字化する）
     assert.match(entry, /<h2 id="マニュアルの案内">/);
     assert.match(entry, /<h2 id="1playgroundを開く">/);
-    for (const slug of slugs) {
+    for (const slug of ['player', ...slugs]) {
       const html = readFileSync(path.join(manualDir, `${slug}.html`), 'utf8');
-      if (slug !== 'playground') assert.match(html, /href="playground\.html"/);
-      assert.doesNotMatch(html, /href="manual-playground[^"]*\.md/);
+      if (slug !== 'playground' && slug !== 'player')
+        assert.match(html, /href="playground\.html"/);
+      assert.doesNotMatch(html, /href="[^"]+\.md(?:#|")/);
       for (const [, image] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) {
         assert.doesNotThrow(() => readFileSync(path.join(manualDir, image)));
       }
