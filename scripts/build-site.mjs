@@ -249,7 +249,7 @@ for (const entry of publicScenarios) {
     <title>${escapeHtml(entry.title)} | SORCERIAN NText</title>
     ${scenarioStylesheetLinks}
   </head>
-  <body class="manual-page">
+  <body class="manual-page scenario-intro">
     <header class="topbar">
       <nav class="topbar-in">
         <a class="brand" href="${siteBaseUrl}">SORCERIAN NText</a>

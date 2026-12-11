@@ -158,9 +158,12 @@ test('公開マニュアルを生成し、ページ間リンクと画像を公�
       'utf8',
     );
     assert.match(scenarioPage, /<title>Demo &amp; Quest \| SORCERIAN NText<\/title>/);
+    assert.match(scenarioPage, /<body class="manual-page scenario-intro">/);
     assert.match(scenarioPage, /<p class="award">Beginning<\/p>/);
     assert.doesNotMatch(scenarioPage, /<script|alert\(1\)/);
     assert.match(scenarioPage, /https:\/\/snext1220\.github\.io\/stext-next\/#\/create\/demo/);
+    const manualCss = readFileSync(path.join(manualDir, 'manual.css'), 'utf8');
+    assert.match(manualCss, /\.scenario-intro \.manual-content a\.btn\s*\{/);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

@@ -94,6 +94,15 @@
   color: var(--gold);
 }
 
+.scenario-intro .manual-content a.btn {
+  color: var(--page);
+  text-decoration: none;
+}
+
+.scenario-intro .manual-content a.btn:hover {
+  color: var(--ink);
+}
+
 .manual-content img {
   display: block;
   max-width: 100%;
