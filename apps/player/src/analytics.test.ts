@@ -9,6 +9,15 @@ function navigate(hash: string) {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
+function commands() {
+  return window.dataLayer?.map((item) => {
+    if (!item || typeof item !== 'object') throw new Error('Invalid data layer entry');
+    if ('event' in item) return item;
+    expect(Object.prototype.toString.call(item)).toBe('[object Arguments]');
+    return Object.values(item);
+  });
+}
+
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
@@ -42,8 +51,9 @@ describe('installGoogleAnalytics', () => {
     navigate('#/play/scepter');
 
     const base = `${location.origin}/`;
-    expect(window.dataLayer).toEqual([
+    expect(commands()).toEqual([
       { event: 'existing' },
+      ['set', { send_page_view: false }],
       ['js', expect.any(Date)],
       ['config', 'G-T5N27MG06Z', { send_page_view: false }],
       ['event', 'page_view', { page_location: `${base}#/library` }],
@@ -86,7 +96,8 @@ describe('installGoogleAnalytics', () => {
     navigate('#/library');
 
     const base = `${location.origin}/`;
-    expect(window.dataLayer).toEqual([
+    expect(commands()).toEqual([
+      ['set', { send_page_view: false }],
       ['js', expect.any(Date)],
       ['config', 'G-T5N27MG06Z', { send_page_view: false }],
       ['event', 'page_view', { page_location: `${base}#/staff` }],
@@ -104,7 +115,8 @@ describe('installGoogleAnalytics', () => {
 
     cleanup = installGoogleAnalytics();
 
-    expect(window.dataLayer).toEqual([
+    expect(commands()).toEqual([
+      ['set', { send_page_view: false }],
       ['js', expect.any(Date)],
       ['config', 'G-T5N27MG06Z', { send_page_view: false }],
       ['event', 'page_view', { page_location: `${location.origin}/stext-next/#/play/scepter` }],

@@ -10,9 +10,12 @@ export function installGoogleAnalytics() {
   if (!import.meta.env.PROD) return;
 
   const dataLayer = (window.dataLayer = window.dataLayer ?? []);
-  function gtag(...args: unknown[]) {
-    dataLayer.push(args);
+  function gtag(...args: unknown[]): void;
+  function gtag() {
+    // eslint-disable-next-line prefer-rest-params -- Google タグは arguments オブジェクトを受け取る
+    dataLayer.push(arguments);
   }
+  gtag('set', { send_page_view: false });
   gtag('js', new Date());
   gtag('config', 'G-T5N27MG06Z', { send_page_view: false });
 
