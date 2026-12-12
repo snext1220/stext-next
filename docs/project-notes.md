@@ -23,7 +23,7 @@
   - 制作工房：https://snext1220.github.io/stext-next/post/
   - ソーサリアン NText とは：https://snext1220.github.io/stext-next/about/
   - 歴史展示室：https://snext1220.github.io/stext-next/links/
-  - マニュアル一覧：https://snext1220.github.io/stext-next/manual/
+  - ドキュメント一覧：https://snext1220.github.io/stext-next/manual/
   - プレイヤーのマニュアル：https://snext1220.github.io/stext-next/manual/player.html
   - Playgroundのマニュアル：https://snext1220.github.io/stext-next/manual/playground.html
   - AI制作のマニュアル：https://snext1220.github.io/stext-next/manual/ai-authoring.html

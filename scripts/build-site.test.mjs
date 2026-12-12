@@ -89,9 +89,27 @@ test('公開ページを生成し、サイトマップとページ内リンク�
           title: 'Demo & Quest',
           listed: true,
           author: 'A <B>',
+          updated: '2025-01-02',
           series: 'Series',
           comment: 'A short description',
           prologue: '**Bold opening**\n\n<script>alert(1)</script><p class="award">Beginning</p>',
+          scenes: 1,
+          results: 0,
+        },
+        {
+          id: 'newer-demo',
+          title: 'Newest <Story>',
+          listed: true,
+          author: 'Newest & Co',
+          updated: '2026-04-03',
+          scenes: 1,
+          results: 0,
+        },
+        {
+          id: 'undated-demo',
+          title: 'Undated',
+          listed: true,
+          author: 'No Date',
           scenes: 1,
           results: 0,
         },
@@ -106,7 +124,10 @@ test('公開ページを生成し、サイトマップとページ内リンク�
         },
       ]),
     );
-    writeFileSync(path.join(scenarioDist, 'demo', 'scenario.json'), '{}');
+    for (const id of ['demo', 'newer-demo', 'undated-demo']) {
+      mkdirSync(path.join(scenarioDist, id), { recursive: true });
+      writeFileSync(path.join(scenarioDist, id, 'scenario.json'), '{}');
+    }
     writeFileSync(path.join(scenarioDist, 'demo', 'capture', 'intro.png'), '');
     mkdirSync(path.join(fixture, 'prototype', 'design'), { recursive: true });
     writeFileSync(path.join(fixture, 'prototype', 'design', 'index.html'), '');
@@ -119,10 +140,39 @@ test('公開ページを生成し、サイトマップとページ内リンク�
     assert.ok(kit['scenario-authoring-kit/README.md']);
     const manualDir = path.join(fixture, 'site', 'manual');
     const index = readFileSync(path.join(manualDir, 'index.html'), 'utf8');
-    for (const slug of ['player', 'playground', 'ai-authoring']) {
-      assert.match(index, new RegExp(`href="\\./${slug}\\.html"`));
-    }
+    assert.ok(index.includes('<title>ドキュメント一覧 | SORCERIAN NText</title>'));
+    assert.ok(
+      index.includes(
+        'name="description" content="プレイヤー・Playground向けマニュアル、NTextの案内、公開シナリオの紹介ページをまとめています。"',
+      ),
+    );
+    assert.ok(index.includes('<h1>ドキュメント一覧</h1>'));
+    const categoryPositions = ['<h2>マニュアル</h2>', '<h2>案内</h2>', '<h2>シナリオ紹介</h2>'].map(
+      (heading) => index.indexOf(heading),
+    );
+    assert.ok(
+      categoryPositions[0] < categoryPositions[1] && categoryPositions[1] < categoryPositions[2],
+    );
+    assert.match(index, /<h2>マニュアル<\/h2>[\s\S]*href="\.\/player\.html">プレイヤーの遊び方/);
+    assert.match(index, /href="\.\/playground\.html">Playground入門/);
+    assert.doesNotMatch(index, /href="\.\/ai-authoring\.html"/);
+    assert.match(index, /<h2>案内<\/h2>[\s\S]*href="\.\.\/about\/">ソーサリアン NText とは/);
+    assert.match(index, /href="\.\.\/links\/">歴史展示室/);
+    assert.match(index, /href="\.\.\/post\/">制作工房（シナリオを投稿する）/);
+    const newestScenarioLink = index.indexOf(
+      'href="../scenarios/newer-demo/">Newest &lt;Story&gt;（Newest &amp; Co）',
+    );
+    const demoScenarioLink = index.indexOf(
+      'href="../scenarios/demo/">Demo &amp; Quest（A &lt;B&gt;）',
+    );
+    const undatedScenarioLink = index.indexOf(
+      'href="../scenarios/undated-demo/">Undated（No Date）',
+    );
+    assert.ok(newestScenarioLink >= 0 && newestScenarioLink < demoScenarioLink);
+    assert.ok(demoScenarioLink < undatedScenarioLink);
+    assert.doesNotMatch(index, /scenarios\/(?:hidden|upcoming)\//);
     const aiManual = readFileSync(path.join(manualDir, 'ai-authoring.html'), 'utf8');
+    assert.match(aiManual, /<a href="\.\/">ドキュメント一覧<\/a>/);
     assert.match(aiManual, /href="playground\.html"/);
     assert.match(aiManual, /href="playground-assets\.html"/);
     assert.match(aiManual, /href="playground-check-play\.html"/);
@@ -172,6 +222,8 @@ test('公開ページを生成し、サイトマップとページ内リンク�
       ),
       'https://snext1220.github.io/stext-next/prototype/design/index.html',
       'https://snext1220.github.io/stext-next/scenarios/demo/',
+      'https://snext1220.github.io/stext-next/scenarios/newer-demo/',
+      'https://snext1220.github.io/stext-next/scenarios/undated-demo/',
       'https://snext1220.github.io/stext-next/post/',
       'https://snext1220.github.io/stext-next/about/',
       'https://snext1220.github.io/stext-next/links/',

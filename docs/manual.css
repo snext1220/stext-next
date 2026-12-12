@@ -172,7 +172,17 @@
 }
 
 .manual-index h1 {
-  margin: 0 0 1em;
+  margin: 0 0 1.5em;
+  font-family: var(--f-book);
+  color: var(--ink);
+}
+
+.manual-index section + section {
+  margin-top: 2em;
+}
+
+.manual-index h2 {
+  margin: 0 0 0.8em;
   font-family: var(--f-book);
   color: var(--ink);
 }

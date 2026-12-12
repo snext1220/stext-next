@@ -4,7 +4,7 @@
 //   site/playground/       Playground（シナリオの編集環境。シナリオと素材はプレイヤーのものを使う）
 //   site/prototype/        デザインプロトタイプ（これまでと同じ URL）
 //   site/schema/           シナリオの JSON Schema（各シナリオの $schema が指す URL）
-//   site/manual/           プレイヤー・Playground・AI制作のマニュアル
+//   site/manual/           マニュアル・案内・シナリオ紹介のドキュメント一覧
 //   site/download/         シナリオ制作用 AI プロジェクト
 import {
   cpSync,
@@ -72,6 +72,15 @@ const manuals = [
     source: 'docs/manual-playground-submission.md',
   },
 ];
+const indexManuals = [
+  { slug: 'player', title: 'プレイヤーの遊び方' },
+  { slug: 'playground', title: 'Playground入門' },
+];
+const indexGuidePages = [
+  { slug: 'about', title: 'ソーサリアン NText とは' },
+  { slug: 'links', title: '歴史展示室' },
+  { slug: 'post', title: '制作工房（シナリオを投稿する）' },
+];
 const manualLinks = new Map(
   manuals.map(({ source, slug }) => [source.replace(/^docs\//, ''), `${slug}.html`]),
 );
@@ -117,20 +126,20 @@ const stylesheetLinks = [
   ...playerStyles.map((file) => `<link rel="stylesheet" href="../_app/${file}" />`),
   '<link rel="stylesheet" href="./manual.css" />',
 ].join('\n    ');
-const pageStart = (title) => `<!doctype html>
+const pageStart = (title, description = title) => `<!doctype html>
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="${title}" />
-    <title>${title} | SORCERIAN NText</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <title>${escapeHtml(title)} | SORCERIAN NText</title>
     ${stylesheetLinks}
   </head>
   <body class="manual-page">
     <header class="topbar">
       <nav class="topbar-in">
         <a class="brand" href="../">SORCERIAN NText</a>
-        <a href="./">マニュアル一覧</a>
+        <a href="./">ドキュメント一覧</a>
       </nav>
     </header>`;
 
@@ -180,27 +189,60 @@ for (const { slug, title, source } of manuals) {
   );
 }
 
+const scenarioIndex = JSON.parse(readFileSync(`${site}/scenarios/index.json`, 'utf8'));
+if (!Array.isArray(scenarioIndex)) {
+  throw new Error('scenarios/index.json は配列である必要があります');
+}
+const publicScenarios = scenarioIndex.filter((entry) => entry.listed && !entry.unpublished);
+const scenarioUpdateValue = (value) => {
+  const match = /^(\d+)-(\d+)-(\d+)/.exec(value ?? '');
+  return match ? Number(match[1]) * 10000 + Number(match[2]) * 100 + Number(match[3]) : undefined;
+};
+const scenariosByUpdate = [...publicScenarios].sort((left, right) => {
+  const leftDate = scenarioUpdateValue(left.updated);
+  const rightDate = scenarioUpdateValue(right.updated);
+  if (leftDate === undefined) return rightDate === undefined ? 0 : 1;
+  if (rightDate === undefined) return -1;
+  return rightDate - leftDate;
+});
+const manualSection = indexManuals
+  .map(({ slug, title }) => `<li><a href="./${slug}.html">${escapeHtml(title)}</a></li>`)
+  .join('\n        ');
+const guideSection = indexGuidePages
+  .map(({ slug, title }) => `<li><a href="../${slug}/">${escapeHtml(title)}</a></li>`)
+  .join('\n        ');
+const scenarioSection = scenariosByUpdate
+  .map(({ id, title, author }) => {
+    const authorLabel = author ? `（${escapeHtml(author)}）` : '';
+    return `<li><a href="../scenarios/${encodeURIComponent(id)}/">${escapeHtml(title)}${authorLabel}</a></li>`;
+  })
+  .join('\n        ');
 writeFileSync(
   `${manualSite}/index.html`,
-  `${pageStart('マニュアル')}
+  `${pageStart(
+    'ドキュメント一覧',
+    'プレイヤー・Playground向けマニュアル、NTextの案内、公開シナリオの紹介ページをまとめています。',
+  )}
     <main class="shell manual-index">
-      <h1>マニュアル</h1>
-      <ul>
-        <li><a href="./player.html">プレイヤーの遊び方</a></li>
-        <li><a href="./playground.html">Playground入門</a></li>
-        <li><a href="./ai-authoring.html">AIとシナリオを作ろう</a></li>
-      </ul>
+      <h1>ドキュメント一覧</h1>
+      <section>
+        <h2>マニュアル</h2>
+        <ul>${manualSection}</ul>
+      </section>
+      <section>
+        <h2>案内</h2>
+        <ul>${guideSection}</ul>
+      </section>
+      <section>
+        <h2>シナリオ紹介</h2>
+        <ul>${scenarioSection}</ul>
+      </section>
     </main>
   </body>
 </html>
 `,
 );
 
-const scenarioIndex = JSON.parse(readFileSync(`${site}/scenarios/index.json`, 'utf8'));
-if (!Array.isArray(scenarioIndex)) {
-  throw new Error('scenarios/index.json は配列である必要があります');
-}
-const publicScenarios = scenarioIndex.filter((entry) => entry.listed && !entry.unpublished);
 const scenarioRoot = resolve(site, 'scenarios');
 const scenarioStylesheetLinks = [
   ...playerStyles.map((file) => `<link rel="stylesheet" href="../../_app/${file}" />`),
