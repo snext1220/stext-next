@@ -4,6 +4,7 @@
 
 | 文書 | 内容 |
 | --- | --- |
+| [player-ga4-pageviews.md](./player-ga4-pageviews.md) | Player の GA4 直接設置と画面別ページビュー計測（実装済み、公開後確認待ち） |
 | [scenario-authoring-skill-improvements.md](./scenario-authoring-skill-improvements.md) | シナリオ制作・改善スキルの方針見直し（実装済み） |
 | [scenario-authoring-ai-project.md](./scenario-authoring-ai-project.md) | シナリオ制作者向け AI プロジェクト仕様（実装着手承認済み） |
 | [migration-gap-analysis.md](./migration-gap-analysis.md) | 旧版からの移行機能差分と未確認事項 |
