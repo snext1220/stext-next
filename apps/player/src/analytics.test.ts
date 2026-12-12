@@ -20,6 +20,7 @@ describe('installGoogleTagManager', () => {
 
   it('initializes the data layer and loads the container in production', () => {
     vi.stubEnv('PROD', true);
+    window.dataLayer = [{ event: 'existing' }];
 
     installGoogleTagManager();
 
@@ -27,7 +28,10 @@ describe('installGoogleTagManager', () => {
       'script[src="https://www.googletagmanager.com/gtm.js?id=GTM-KG6JQDWX"]',
     );
     expect(script?.async).toBe(true);
-    expect(window.dataLayer).toHaveLength(1);
-    expect((window.dataLayer?.[0] as unknown[])[0]).toBe('js');
+    expect(window.dataLayer).toEqual([
+      { event: 'existing' },
+      { 'gtm.start': expect.any(Number), event: 'gtm.js' },
+      ['js', expect.any(Date)],
+    ]);
   });
 });
