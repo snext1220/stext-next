@@ -267,7 +267,7 @@ Playground のヘルプ（各欄の「?」や項目名のダブルクリック�
 | `/stext-next/schema/scenario.v2.json` | シナリオの JSON Schema（各シナリオの `$schema` が指す URL） |
 | `/stext-next/schema/scenario-index.v1.json` | 書庫一覧の JSON Schema（VS Code のワークスペース設定から参照） |
 
-マニュアルの画像は `docs/image/`、スタイルは `docs/manual.css` を使います。本文は `marked` で HTML に変換し、マニュアル間の Markdown リンクを公開先の HTML へのリンクに変換します。プレイヤーと同じビルド済みスタイルを読み込んで羊皮紙の画面に近い見た目で公開します。ドキュメント一覧にはプレイヤー・Playgroundのマニュアル、案内ページ、更新日の新しい順に並べた公開シナリオ紹介へのリンクを掲載します。
+マニュアルの画像は `docs/image/`、スタイルは `docs/manual.css` を使います。本文は `marked` で HTML に変換し、マニュアル間の Markdown リンクを公開先の HTML へのリンクに変換します。プレイヤーと同じビルド済みスタイルを読み込んで羊皮紙の画面に近い見た目で公開します。ドキュメント一覧にはプレイヤー・Playgroundのマニュアル、案内ページ、更新日の新しい順に並べた公開シナリオ紹介へのリンクを掲載します。紹介ページには書庫一覧の分類、シーン数、難易度、公開日、更新日などの作品情報も掲載します。
 
 手元で同じものを作るには `npm run build:site` を実行します。
 

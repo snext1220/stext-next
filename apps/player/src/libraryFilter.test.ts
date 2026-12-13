@@ -5,6 +5,7 @@ import {
   DEFAULT_FILTER,
   activeConditions,
   filterScenarios,
+  initialLibraryFilter,
   type LibraryFilter,
 } from './libraryFilter.js';
 
@@ -54,6 +55,15 @@ const ids = (f: Partial<LibraryFilter>, global: GlobalState = emptyGlobalState()
   filterScenarios(entries, { ...DEFAULT_FILTER, ...f }, global).map((e) => e.id);
 
 describe('filterScenarios', () => {
+  it('chooses the initial date order with equal probability', () => {
+    const published = initialLibraryFilter(() => 0.499);
+    const updated = initialLibraryFilter(() => 0.5);
+    expect(published.sort).toBe('published');
+    expect(updated.sort).toBe('updated');
+    expect(ids(published)).toEqual(['new', 'mid', 'old', 'nodate']);
+    expect(ids(updated)).toEqual(['mid', 'new', 'old', 'nodate']);
+  });
+
   it('keeps the index order (newest first) by default', () => {
     expect(ids({})).toEqual(['new', 'mid', 'old', 'nodate']);
     expect(activeConditions(DEFAULT_FILTER)).toBe(0);

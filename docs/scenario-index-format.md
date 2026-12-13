@@ -65,6 +65,8 @@
 
 通常は公開日の新しい順です。公開日がない項目は後ろに置き、ID 順にします。書庫で別の項目が同じ値になった場合は、元の `index.json` の順序が保たれます。
 
+書庫の初期表示では、ページ読み込み時に公開日順と更新日順のどちらかが同じ確率で選ばれます。日付がない項目は、選択した並び順にかかわらず最後に表示されます。
+
 ## スキーマと生成
 
 [`schema/scenario-index.v1.json`](../schema/scenario-index.v1.json) が `index.json` 用の JSON Schema です。VS Code では [`.vscode/settings.json`](../.vscode/settings.json) で `scenarios/index.json` に関連付けているため、項目の補完と検査が使えます。ルートが配列なので、ファイル内に `$schema` は書きません。

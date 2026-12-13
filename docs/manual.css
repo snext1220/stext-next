@@ -103,6 +103,28 @@
   color: var(--ink);
 }
 
+.scenario-info {
+  margin: 1.5em 0;
+  border-top: 1px solid var(--page-edge);
+}
+
+.scenario-info > div {
+  display: grid;
+  grid-template-columns: minmax(5em, 8em) 1fr;
+  gap: 0.5em;
+  padding: 0.5em 0;
+  border-bottom: 1px solid var(--page-edge);
+}
+
+.scenario-info dt {
+  font-weight: bold;
+}
+
+.scenario-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .manual-content img {
   display: block;
   max-width: 100%;

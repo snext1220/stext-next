@@ -201,6 +201,33 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: '条件クリア' }));
   });
 
+  it('shows the current order and filter count, retaining them on return and resetting to published', async () => {
+    const { container, unmount } = renderLibrary();
+    await screen.findByRole('button', { name: '「新・消えた王様の杖」の詳細を表示' });
+    const summary = () => container.querySelector('.lib-search > summary')!.textContent;
+    fireEvent.change(screen.getByLabelText('並び順'), { target: { value: 'updated' } });
+    fireEvent.change(screen.getByLabelText('並びの向き'), { target: { value: 'asc' } });
+    fireEvent.change(screen.getByLabelText('難易度'), { target: { value: '3' } });
+    expect(summary()).toContain('更新日 ↑');
+    expect(summary()).toContain('1 件で絞り込み中');
+    unmount();
+
+    const returned = renderLibrary();
+    expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
+      '更新日 ↑',
+    );
+    expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
+      '1 件で絞り込み中',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '条件クリア' }));
+    expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
+      '公開日 ↓',
+    );
+    expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
+      '絞り込みなし',
+    );
+  });
+
   it('narrows the shelf with the search conditions and clears them', async () => {
     const { container } = renderLibrary();
     await screen.findByRole('button', { name: '「新・消えた王様の杖」の詳細を表示' });

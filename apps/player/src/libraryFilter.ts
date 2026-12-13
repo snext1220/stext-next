@@ -33,6 +33,10 @@ export const DEFAULT_FILTER: LibraryFilter = {
   order: 'desc',
 };
 
+export function initialLibraryFilter(random: () => number): LibraryFilter {
+  return { ...DEFAULT_FILTER, sort: random() < 0.5 ? 'published' : 'updated' };
+}
+
 export const LENGTHS = [
   { value: 'short', label: '短編（70シーン未満）' },
   { value: 'medium', label: '中編（70～200シーン）' },

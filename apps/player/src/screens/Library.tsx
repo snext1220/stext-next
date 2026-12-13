@@ -10,6 +10,7 @@ import {
   SORT_KEYS,
   activeConditions,
   filterScenarios,
+  initialLibraryFilter,
   type LibraryFilter,
 } from '../libraryFilter.js';
 import { href, navigate } from '../router.js';
@@ -44,7 +45,8 @@ function levelLabel(level: number) {
 }
 
 /** 検索条件は、詳細から冒険に出て書庫に戻っても残す（ページを読み込み直すと既定に戻る） */
-let lastFilter: LibraryFilter = DEFAULT_FILTER;
+const initialFilter = initialLibraryFilter(Math.random);
+let lastFilter: LibraryFilter = initialFilter;
 
 /** quest：アンケートのあるシナリオだけに絞った状態で開く（#/library/quest。CONTACT から来たとき） */
 export function Library({
@@ -59,7 +61,7 @@ export function Library({
   const [entries, setEntries] = useState<ScenarioEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState(() =>
-    quest ? { ...DEFAULT_FILTER, quest: true } : lastFilter,
+    quest ? { ...initialFilter, quest: true } : lastFilter,
   );
   const [detail, setDetail] = useState<ScenarioEntry | null>(null);
   const closeDetail = useCallback(() => setDetail(null), []);
@@ -70,7 +72,7 @@ export function Library({
   };
 
   useEffect(() => {
-    if (quest) lastFilter = { ...DEFAULT_FILTER, quest: true };
+    if (quest) lastFilter = { ...initialFilter, quest: true };
   }, [quest]);
 
   useEffect(() => {
@@ -168,8 +170,16 @@ export function Library({
       </div>
       <details className="lib-search">
         <summary>
-          検索条件
-          {conditions > 0 && <span className="lib-search-count">{conditions} 件で絞り込み中</span>}
+          <span className="lib-search-summary">
+            <span>検索条件</span>
+            <span className="lib-search-sort">
+              {SORT_KEYS.find((option) => option.value === filter.sort)!.label}{' '}
+              {filter.order === 'desc' ? '↓' : '↑'}
+            </span>
+            <span className="lib-search-count">
+              {conditions > 0 ? `${conditions} 件で絞り込み中` : '絞り込みなし'}
+            </span>
+          </span>
         </summary>
         <form className="lib-search-form" onSubmit={(ev) => ev.preventDefault()}>
           <label>

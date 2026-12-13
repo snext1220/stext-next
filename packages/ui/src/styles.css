@@ -1496,10 +1496,24 @@ span.level {
   font-size: var(--step--1);
   letter-spacing: 0.06em;
   color: var(--on-desk);
+  white-space: nowrap;
+}
+.lib-search-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: calc(100% - 1.5em);
+  vertical-align: middle;
+}
+.lib-search-sort {
+  flex: none;
+  color: var(--gold);
 }
 .lib-search-count {
-  margin-left: 10px;
-  color: var(--gold);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--on-desk-soft);
 }
 .lib-search-form {
   display: grid;

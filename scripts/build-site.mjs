@@ -212,9 +212,13 @@ const guideSection = indexGuidePages
   .map(({ slug, title }) => `<li><a href="../${slug}/">${escapeHtml(title)}</a></li>`)
   .join('\n        ');
 const scenarioSection = scenariosByUpdate
-  .map(({ id, title, author }) => {
-    const authorLabel = author ? `（${escapeHtml(author)}）` : '';
-    return `<li><a href="../scenarios/${encodeURIComponent(id)}/">${escapeHtml(title)}${authorLabel}</a></li>`;
+  .map(({ id, title, author, updated }) => {
+    const details = [author, updated && `${updated}更新`]
+      .filter(Boolean)
+      .map(escapeHtml)
+      .join('・');
+    const label = details ? `（${details}）` : '';
+    return `<li><a href="../scenarios/${encodeURIComponent(id)}/">${escapeHtml(title)}${label}</a></li>`;
   })
   .join('\n        ');
 writeFileSync(
@@ -234,7 +238,7 @@ writeFileSync(
         <ul>${guideSection}</ul>
       </section>
       <section>
-        <h2>シナリオ紹介</h2>
+        <h2>シナリオ紹介（更新年月日順）</h2>
         <ul>${scenarioSection}</ul>
       </section>
     </main>
@@ -276,13 +280,22 @@ for (const entry of publicScenarios) {
   const image = existsSync(imagePath)
     ? `<img src="${scenarioUrl}capture/intro.png" alt="${escapeHtml(entry.title)}">`
     : '';
-  const prologue = entry.prologue
-    ? renderPrologue(entry.prologue)
-    : entry.comment
-      ? `<p>${escapeHtml(entry.comment)}</p>`
-      : '';
+  const prologue = entry.prologue ? renderPrologue(entry.prologue) : '';
   const series = entry.series ? `<p class="eyebrow">${escapeHtml(entry.series)}</p>` : '';
   const author = entry.author ? `<p class="by">${escapeHtml(entry.author)} 作</p>` : '';
+  const info = [
+    ['分類', entry.tags?.join('・')],
+    ['シリーズ', entry.series],
+    ['シーン数', entry.scenes.toLocaleString('ja-JP')],
+    ['難易度', entry.level === undefined ? undefined : String(entry.level)],
+    ['公開日', entry.published?.replace(/-/g, '/')],
+    ['更新日', entry.updated?.replace(/-/g, '/')],
+    ['NText対応', entry.v2 ? 'NT勲章あり' : undefined],
+    ['作者より', entry.comment],
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .join('\n            ');
   writeFileSync(
     pagePath,
     `<!doctype html>
@@ -313,6 +326,9 @@ for (const entry of publicScenarios) {
           <h1>${escapeHtml(entry.title)}</h1>
           ${author}
           <div class="prose">${image}${prologue}</div>
+          <dl class="scenario-info">
+            ${info}
+          </dl>
           <p><a class="btn" href="${siteBaseUrl}#/create/${encodeURIComponent(entry.id)}">このシナリオを遊ぶ</a></p>
         </div>
       </article>

@@ -90,18 +90,22 @@ test('公開ページを生成し、サイトマップとページ内リンク�
           listed: true,
           author: 'A <B>',
           updated: '2025-01-02',
+          published: '2024-12-01',
           series: 'Series',
-          comment: 'A short description',
+          tags: ['冒険', '謎 & 探索'],
+          level: 3,
+          v2: true,
+          comment: 'Author <message> & note',
           prologue: '**Bold opening**\n\n<script>alert(1)</script><p class="award">Beginning</p>',
-          scenes: 1,
+          scenes: 1234,
           results: 0,
         },
         {
           id: 'newer-demo',
           title: 'Newest <Story>',
           listed: true,
-          author: 'Newest & Co',
           updated: '2026-04-03',
+          comment: 'Only a comment',
           scenes: 1,
           results: 0,
         },
@@ -147,9 +151,11 @@ test('公開ページを生成し、サイトマップとページ内リンク�
       ),
     );
     assert.ok(index.includes('<h1>ドキュメント一覧</h1>'));
-    const categoryPositions = ['<h2>マニュアル</h2>', '<h2>案内</h2>', '<h2>シナリオ紹介</h2>'].map(
-      (heading) => index.indexOf(heading),
-    );
+    const categoryPositions = [
+      '<h2>マニュアル</h2>',
+      '<h2>案内</h2>',
+      '<h2>シナリオ紹介（更新年月日順）</h2>',
+    ].map((heading) => index.indexOf(heading));
     assert.ok(
       categoryPositions[0] < categoryPositions[1] && categoryPositions[1] < categoryPositions[2],
     );
@@ -160,10 +166,10 @@ test('公開ページを生成し、サイトマップとページ内リンク�
     assert.match(index, /href="\.\.\/links\/">歴史展示室/);
     assert.match(index, /href="\.\.\/post\/">制作工房（シナリオを投稿する）/);
     const newestScenarioLink = index.indexOf(
-      'href="../scenarios/newer-demo/">Newest &lt;Story&gt;（Newest &amp; Co）',
+      'href="../scenarios/newer-demo/">Newest &lt;Story&gt;（2026-04-03更新）',
     );
     const demoScenarioLink = index.indexOf(
-      'href="../scenarios/demo/">Demo &amp; Quest（A &lt;B&gt;）',
+      'href="../scenarios/demo/">Demo &amp; Quest（A &lt;B&gt;・2025-01-02更新）',
     );
     const undatedScenarioLink = index.indexOf(
       'href="../scenarios/undated-demo/">Undated（No Date）',
@@ -245,6 +251,29 @@ test('公開ページを生成し、サイトマップとページ内リンク�
     assert.match(scenarioPage, /<body class="manual-page scenario-intro">/);
     assert.match(scenarioPage, /<p class="award">Beginning<\/p>/);
     assert.doesNotMatch(scenarioPage, /<script|alert\(1\)/);
+    for (const [label, value] of [
+      ['分類', '冒険・謎 &amp; 探索'],
+      ['シリーズ', 'Series'],
+      ['シーン数', '1,234'],
+      ['難易度', '3'],
+      ['公開日', '2024/12/01'],
+      ['更新日', '2025/01/02'],
+      ['NText対応', 'NT勲章あり'],
+      ['作者より', 'Author &lt;message&gt; &amp; note'],
+    ]) {
+      assert.ok(scenarioPage.includes(`<dt>${label}</dt><dd>${value}</dd>`));
+    }
+    assert.doesNotMatch(scenarioPage, /取得実績/);
+    const undatedPage = readFileSync(
+      path.join(fixture, 'site', 'scenarios', 'undated-demo', 'index.html'),
+      'utf8',
+    );
+    assert.doesNotMatch(undatedPage, /<dt>(?:公開日|更新日|分類|難易度|作者より|NText対応)<\/dt>/);
+    const commentOnlyPage = readFileSync(
+      path.join(fixture, 'site', 'scenarios', 'newer-demo', 'index.html'),
+      'utf8',
+    );
+    assert.ok(commentOnlyPage.includes('<dt>作者より</dt><dd>Only a comment</dd>'));
     assert.match(scenarioPage, /https:\/\/snext1220\.github\.io\/stext-next\/#\/create\/demo/);
     const manualCss = readFileSync(path.join(manualDir, 'manual.css'), 'utf8');
     assert.match(manualCss, /\.scenario-intro \.manual-content a\.btn\s*\{/);
