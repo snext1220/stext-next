@@ -340,6 +340,23 @@ describe('Menu', () => {
 });
 
 describe('header controls', () => {
+  it('links to the player manual in a new tab only on the play screen', () => {
+    window.location.hash = '#/records';
+    render(<App />);
+    expect(screen.queryByRole('link', { name: /遊び方マニュアル/ })).toBeNull();
+
+    cleanup();
+    window.location.hash = '#/play/scepter';
+    render(<App />);
+    const link = screen.getByRole('link', { name: '遊び方マニュアル（新しいタブで開く）' });
+    expect(link.getAttribute('href')).toBe('/manual/player.html');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.closest('header')).toBeTruthy();
+    cleanup();
+    window.location.hash = '';
+  });
+
   it('shows the sound toggle only on the play screen', async () => {
     window.location.hash = '#/records';
     render(<App />);

@@ -4,6 +4,7 @@ import { BrandTitle } from '@stext/ui';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioDirector } from './audio.js';
 import { loadScenario } from './data.js';
+import { MANUALS } from './links.js';
 import { href, navigate, useRoute, type Route } from './router.js';
 import { Create } from './screens/Create.js';
 import { Footer } from './screens/Footer.js';
@@ -135,6 +136,18 @@ export function App() {
             >
               昼／夜
             </button>
+            {route.name === 'play' && (
+              <a
+                className="chip-btn"
+                href={MANUALS.player}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="遊び方マニュアル（新しいタブで開く）"
+                title="遊び方マニュアル（新しいタブで開く）"
+              >
+                <span className="manual-help-icon">?</span>
+              </a>
+            )}
           </div>
         </div>
       </header>

@@ -242,6 +242,17 @@ h3 {
   display: flex;
   gap: 4px;
 }
+.manual-help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1px solid var(--desk-line);
+  border-radius: 50%;
+  line-height: 1;
+  vertical-align: middle;
+}
 
 /* ───── Shell ───── */
 .shell {
