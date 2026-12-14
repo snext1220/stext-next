@@ -232,7 +232,7 @@ describe('新・天の神々たち', () => {
       const flags = received ? ['f47', 'f53'] : ['f53'];
       const earlier = setup('908', flags);
       const earlierText = earlier.engine.view(earlier.step.state, earlier.step.global).markdown;
-      expect(earlierText.includes('フェリスがこれを持ってきた')).toBe(received);
+      expect(earlierText).not.toContain('フェリスから贈られた赤い果実');
       const revisit = setup('909', flags);
       const revisitText = revisit.engine.view(revisit.step.state, revisit.step.global).markdown;
       expect(revisitText.includes('フェリスから贈られた赤い果実')).toBe(received);
@@ -1590,9 +1590,7 @@ describe('新・天の神々たち', () => {
     expect(step.global.results.gods).toEqual(expect.arrayContaining(['r44', 'r23']));
     step = follow(engine, step, ['広間へ戻る', '東の架け橋', '東屋へ向かう', '竪琴を受け取る']);
     step = choose(engine, step, 'ビヌスの話を聞く');
-    expect(engine.view(step.state, step.global).markdown).toContain(
-      'さっき、フェリスがこれを持ってきた',
-    );
+    expect(engine.view(step.state, step.global).markdown).toContain('古びた六枚のメモ');
     step = choose(engine, step, 'メモを並べてみる');
     step = choose(engine, step, '', 'CFBEAD');
     expect(step.state.scene).toBe('916');
@@ -2367,7 +2365,7 @@ describe('新・天の神々たち', () => {
     expect(choose(engine, step, '', notes).state.scene).toBe('940');
   });
 
-  it('entrusts the harp without a practice puzzle and gives progressive hints', () => {
+  it('entrusts the harp without a practice puzzle and gives sorting hints after failures', () => {
     const { engine, step: initial } = setup('900', ['f20', 'f21', 'f22', 'f23', 'f24', 'f25']);
     let step = choose(engine, initial, '竪琴を受け取る');
     expect(step.state.scene).toBe('906');
@@ -2389,7 +2387,7 @@ describe('新・天の神々たち', () => {
     step = follow(engine, choose(engine, step, '', '123456'), ['もう一度並べる']);
     expect(engine.view(step.state, step.global).markdown).toContain('結びは女神、そのすぐ前が父');
     step = follow(engine, choose(engine, step, '', '123456'), ['もう一度並べる']);
-    expect(engine.view(step.state, step.global).markdown).toContain('CFBEAD');
+    expect(engine.view(step.state, step.global).markdown).toContain('結びは女神、そのすぐ前が父');
     expect(step.state.params.p07).toBe(3);
     step = choose(engine, step, '', 'CFBEAD');
     expect(step.state.scene).toBe('916');
@@ -2464,7 +2462,7 @@ describe('新・天の神々たち', () => {
       [3, 4],
     );
     expect(failed.state.chara.hp).toBe(0);
-    const ending = choose(engine, failed, 'HPがゼロになった');
+    const ending = choose(engine, failed, '自分のHPがゼロになった');
     expect(ending.state.isEnded).toBe(true);
     expect(ending.global.results.gods).toContain('r38');
   });
