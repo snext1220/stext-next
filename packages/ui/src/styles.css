@@ -2514,6 +2514,9 @@ label.drop {
   .tools .chip-btn {
     padding-inline: 8px;
   }
+  .tools .manual-help-link {
+    padding-inline: 1px;
+  }
   .submenu-list {
     right: auto;
     left: 0;
@@ -2534,6 +2537,9 @@ label.drop {
 @media (max-width: 400px) {
   .topbar .stext-brand {
     letter-spacing: 0.02em;
+  }
+  .tools.play-tools .chip-btn:not(.manual-help-link) {
+    padding-inline: 4px;
   }
 }
 

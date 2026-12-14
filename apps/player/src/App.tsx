@@ -117,7 +117,7 @@ export function App() {
             <BrandTitle />
           </a>
           <Menu route={route} />
-          <div className="tools">
+          <div className={route.name === 'play' ? 'tools play-tools' : 'tools'}>
             {route.name === 'play' && (
               <button
                 type="button"
@@ -138,7 +138,7 @@ export function App() {
             </button>
             {route.name === 'play' && (
               <a
-                className="chip-btn"
+                className="chip-btn manual-help-link"
                 href={MANUALS.player}
                 target="_blank"
                 rel="noopener noreferrer"
