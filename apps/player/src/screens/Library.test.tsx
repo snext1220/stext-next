@@ -14,6 +14,7 @@ const entries: ScenarioEntry[] = [
     title: '新・消えた王様の杖',
     author: 'Rio',
     v2: true,
+    ai: ['bgm', 'text', 'image'],
     listed: true,
     series: '開幕シナリオ',
     tags: ['探索'],
@@ -166,9 +167,30 @@ describe('Library', () => {
     expect(screen.getByRole('link', { name: '結果だけを確認' }).getAttribute('href')).toBe(
       'https://docs.google.com/forms/d/e/1FAIpQLSdemo/viewanalytics',
     );
+    expect(dialog.textContent).toContain('AI：一部の楽曲、テキスト、画像で利用');
 
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('displays AI content types in index order and hides the note when no types are listed', async () => {
+    const { unmount } = renderLibrary();
+    fireEvent.click(
+      await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
+    );
+    expect(screen.getByRole('dialog').textContent).not.toContain('AI：');
+    unmount();
+
+    entries[1]!.ai = [];
+    try {
+      renderLibrary();
+      fireEvent.click(
+        await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
+      );
+      expect(screen.getByRole('dialog').textContent).not.toContain('AI：');
+    } finally {
+      delete entries[1]!.ai;
+    }
   });
 
   it('offers to continue a saved adventure and closes with Escape', async () => {

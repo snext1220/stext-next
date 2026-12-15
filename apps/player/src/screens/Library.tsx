@@ -38,6 +38,11 @@ const LEVEL_LABELS = ['簡単', 'やや簡単', '普通', 'やや難', '難'];
 /** 旧サイトの難易度のアイコン（image/scena/lv1〜5.png。赤い短剣の数が難易度） */
 const LEVEL_ICONS = [level1, level2, level3, level4, level5];
 const NATIVE_MARK_DESCRIPTION = 'NT勲章は、NText向けに対応したシナリオの目印です。';
+const AI_CONTENT_LABELS: Record<NonNullable<ScenarioEntry['ai']>[number], string> = {
+  text: 'テキスト',
+  image: '画像',
+  bgm: '楽曲',
+};
 
 function levelLabel(level: number) {
   const name = LEVEL_LABELS[level - 1];
@@ -564,6 +569,11 @@ function ScenarioDetail({
               </div>
             )}
           </dl>
+          {e.ai && e.ai.length > 0 && (
+            <p className="lib-detail-note">
+              AI：一部の{e.ai.map((content) => AI_CONTENT_LABELS[content]).join('、')}で利用
+            </p>
+          )}
         </Parchment>
         {saveDialog && (
           <SaveDialog

@@ -47,4 +47,14 @@ describe('Scenario index JSON Schema', () => {
     expect(validate([{ ...entry, level: 6 }])).toBe(false);
     expect(validate([{ ...entry, level: 1.5 }])).toBe(false);
   });
+
+  it('accepts supported AI content types and rejects unknown types', () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const validate = ajv.compile(published);
+    const entry = { id: 'demo', title: 'Demo', listed: true, scenes: 1, results: 0 };
+
+    expect(validate([{ ...entry, ai: ['text', 'image', 'bgm'] }])).toBe(true);
+    expect(validate([{ ...entry, ai: [] }])).toBe(true);
+    expect(validate([{ ...entry, ai: ['video'] }])).toBe(false);
+  });
 });

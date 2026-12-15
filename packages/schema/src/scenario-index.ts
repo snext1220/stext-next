@@ -12,6 +12,11 @@ export const ScenarioIndexEntrySchema = z.strictObject({
   title: z.string().describe('書庫に表示するタイトル。'),
   author: z.string().optional().describe('作者名。'),
   v2: z.boolean().optional().describe('true の場合、書庫に NText 対応マークを表示します。'),
+  ai: z
+    .enum(['text', 'image', 'bgm'])
+    .array()
+    .optional()
+    .describe('AI を利用した内容の種類。text（本文）、image（画像）、bgm（楽曲）。'),
   listed: z.boolean().describe('true の場合に書庫の候補になります。'),
   series: z.string().optional().describe('シリーズ名。'),
   tags: z.array(z.string()).optional().describe('分類。'),

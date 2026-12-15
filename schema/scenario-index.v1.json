@@ -21,6 +21,18 @@
         "description": "true の場合、書庫に NText 対応マークを表示します。",
         "type": "boolean"
       },
+      "ai": {
+        "description": "AI を利用した内容の種類。text（本文）、image（画像）、bgm（楽曲）。",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "text",
+            "image",
+            "bgm"
+          ]
+        }
+      },
       "listed": {
         "type": "boolean",
         "description": "true の場合に書庫の候補になります。"
