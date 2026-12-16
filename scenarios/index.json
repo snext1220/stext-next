@@ -3,7 +3,11 @@
     "id": "gods",
     "title": "新・天の神々たち",
     "v2": true,
-    "ai": ["image"],
+    "ai": {
+      "text": "none",
+      "image": "full",
+      "bgm": "none"
+    },
     "listed": true,
     "scenes": 286,
     "results": 52,
@@ -221,7 +225,11 @@
     "id": "baku01",
     "title": "序：黒船来航",
     "v2": true,
-    "ai": ["image"],
+    "ai": {
+      "text": "none",
+      "image": "partial",
+      "bgm": "none"
+    },
     "listed": true,
     "scenes": 275,
     "results": 71,
@@ -450,6 +458,11 @@
     "id": "apart",
     "title": "怪竜奇術のソーサリアン・アパート",
     "v2": true,
+    "ai": {
+      "text": "full",
+      "image": "full",
+      "bgm": "none"
+    },
     "listed": false,
     "scenes": 57,
     "results": 8,
@@ -639,7 +652,11 @@
     "id": "begin",
     "title": "終焉のゼロ - ドラゴンモード0 -",
     "v2": true,
-    "ai": ["image"],
+    "ai": {
+      "text": "none",
+      "image": "partial",
+      "bgm": "none"
+    },
     "listed": true,
     "scenes": 51,
     "results": 10,
@@ -662,7 +679,11 @@
     "id": "inn",
     "title": "トラベラーズ☆イン",
     "v2": true,
-    "ai": ["image"],
+    "ai": {
+      "text": "none",
+      "image": "partial",
+      "bgm": "none"
+    },
     "listed": true,
     "scenes": 30,
     "results": 17,
@@ -997,7 +1018,11 @@
     "id": "scepter",
     "title": "新・消えた王さまの杖",
     "v2": true,
-    "ai": ["image"],
+    "ai": {
+      "text": "none",
+      "image": "partial",
+      "bgm": "none"
+    },
     "listed": true,
     "scenes": 253,
     "results": 45,

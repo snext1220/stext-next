@@ -22,16 +22,43 @@
         "type": "boolean"
       },
       "ai": {
-        "description": "AI を利用した内容の種類。text（本文）、image（画像）、bgm（楽曲）。",
-        "type": "array",
-        "items": {
-          "type": "string",
-          "enum": [
-            "text",
-            "image",
-            "bgm"
-          ]
-        }
+        "description": "シナリオ本文・画像・楽曲それぞれでのAI利用範囲。",
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ],
+            "description": "シナリオ本文でのAI利用範囲。"
+          },
+          "image": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ],
+            "description": "画像でのAI利用範囲。"
+          },
+          "bgm": {
+            "type": "string",
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ],
+            "description": "楽曲でのAI利用範囲。"
+          }
+        },
+        "required": [
+          "text",
+          "image",
+          "bgm"
+        ],
+        "additionalProperties": false
       },
       "listed": {
         "type": "boolean",

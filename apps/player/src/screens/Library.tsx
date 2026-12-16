@@ -38,11 +38,30 @@ const LEVEL_LABELS = ['簡単', 'やや簡単', '普通', 'やや難', '難'];
 /** 旧サイトの難易度のアイコン（image/scena/lv1〜5.png。赤い短剣の数が難易度） */
 const LEVEL_ICONS = [level1, level2, level3, level4, level5];
 const NATIVE_MARK_DESCRIPTION = 'NT勲章は、NText向けに対応したシナリオの目印です。';
-const AI_CONTENT_LABELS: Record<NonNullable<ScenarioEntry['ai']>[number], string> = {
-  text: 'テキスト',
+const AI_CONTENT_ORDER = ['text', 'image', 'bgm'] as const;
+const AI_CONTENT_LABELS: Record<keyof NonNullable<ScenarioEntry['ai']>, string> = {
+  text: 'シナリオ',
   image: '画像',
   bgm: '楽曲',
 };
+
+function aiUsageNote(ai: NonNullable<ScenarioEntry['ai']>): string | null {
+  const labelsFor = (level: 'full' | 'partial') =>
+    AI_CONTENT_ORDER.filter((content) => ai[content] === level).map(
+      (content) => AI_CONTENT_LABELS[content],
+    );
+  const full = labelsFor('full');
+  const partial = labelsFor('partial');
+  if (full.length === 0 && partial.length === 0) return null;
+
+  const content =
+    full.length > 0 && partial.length > 0
+      ? `${full.join('、')}、及び、一部${partial.join('、')}`
+      : full.length > 0
+        ? full.join('、')
+        : `一部${partial.join('、')}`;
+  return `※本作では、${content}の作成にAIを利用しています。`;
+}
 
 function levelLabel(level: number) {
   const name = LEVEL_LABELS[level - 1];
@@ -440,6 +459,7 @@ function ScenarioDetail({
   const [saveDialog, setSaveDialog] = useState(false);
   const closeSaveDialog = useCallback(() => setSaveDialog(false), []);
   const playing = save && !save.isEnded ? save : undefined;
+  const aiNote = e.ai ? aiUsageNote(e.ai) : null;
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -569,11 +589,7 @@ function ScenarioDetail({
               </div>
             )}
           </dl>
-          {e.ai && e.ai.length > 0 && (
-            <p className="lib-detail-note">
-              AI：一部の{e.ai.map((content) => AI_CONTENT_LABELS[content]).join('、')}で利用
-            </p>
-          )}
+          {aiNote && <p className="lib-detail-note">{aiNote}</p>}
         </Parchment>
         {saveDialog && (
           <SaveDialog

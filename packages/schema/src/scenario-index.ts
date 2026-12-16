@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 const id = z.string().min(1);
+const aiUsageLevel = z.enum(['full', 'partial', 'none']);
 
 export const ScenarioIndexEntrySchema = z.strictObject({
   id: id.describe('シナリオ ID。scenarios/<id>/scenario.json の <id> と一致させます。'),
@@ -13,10 +14,13 @@ export const ScenarioIndexEntrySchema = z.strictObject({
   author: z.string().optional().describe('作者名。'),
   v2: z.boolean().optional().describe('true の場合、書庫に NText 対応マークを表示します。'),
   ai: z
-    .enum(['text', 'image', 'bgm'])
-    .array()
+    .strictObject({
+      text: aiUsageLevel.describe('シナリオ本文でのAI利用範囲。'),
+      image: aiUsageLevel.describe('画像でのAI利用範囲。'),
+      bgm: aiUsageLevel.describe('楽曲でのAI利用範囲。'),
+    })
     .optional()
-    .describe('AI を利用した内容の種類。text（本文）、image（画像）、bgm（楽曲）。'),
+    .describe('シナリオ本文・画像・楽曲それぞれでのAI利用範囲。'),
   listed: z.boolean().describe('true の場合に書庫の候補になります。'),
   series: z.string().optional().describe('シリーズ名。'),
   tags: z.array(z.string()).optional().describe('分類。'),

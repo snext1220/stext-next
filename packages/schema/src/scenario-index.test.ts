@@ -48,13 +48,15 @@ describe('Scenario index JSON Schema', () => {
     expect(validate([{ ...entry, level: 1.5 }])).toBe(false);
   });
 
-  it('accepts supported AI content types and rejects unknown types', () => {
+  it('validates AI usage levels for each content type', () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
     const validate = ajv.compile(published);
     const entry = { id: 'demo', title: 'Demo', listed: true, scenes: 1, results: 0 };
+    const ai = { text: 'none', image: 'partial', bgm: 'full' };
 
-    expect(validate([{ ...entry, ai: ['text', 'image', 'bgm'] }])).toBe(true);
-    expect(validate([{ ...entry, ai: [] }])).toBe(true);
-    expect(validate([{ ...entry, ai: ['video'] }])).toBe(false);
+    expect(validate([{ ...entry, ai }])).toBe(true);
+    expect(validate([{ ...entry, ai: { ...ai, image: 'sometimes' } }])).toBe(false);
+    expect(validate([{ ...entry, ai: { text: 'none', image: 'partial' } }])).toBe(false);
+    expect(validate([{ ...entry, ai: { ...ai, video: 'full' } }])).toBe(false);
   });
 });
