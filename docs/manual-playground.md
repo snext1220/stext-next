@@ -41,6 +41,8 @@ Playgroundは、ブラウザーで動く「ソーサリアン NText」のシナ�
 
 https://snext1220.github.io/stext-next/playground/
 
+![Playgroundの全体画面。上部のツールバー、左側のフロー図、右側の編集エリア](image/playground-overview-current.png)
+
 ### 画面の構成
 
 画面は、大きく三つの領域に分かれています。
@@ -81,13 +83,15 @@ https://snext1220.github.io/stext-next/playground/
 | 検査 | 設定の誤りや、参照先の不足などの確認 |
 | 試遊 | 編集中のシナリオを、その場で動かして確認 |
 
-![Playgroundの全体画面。左側にフロー図、右側に選択中のシーン編集欄が表示されている](image/playground-01-playground-current.png)
+![シーン、定義、素材、検査、試遊のタブとシーン編集欄](image/playground-01-playground-current.png)
 
-*画面例：上部のツールバー、左側のフロー図、右側の編集エリアを確認できます。*
+*画面例：右側のタブから、編集や検査、試遊を切り替えます。*
 
 ### 新しいシナリオを作る
 
 まずは上部の［作品…］を開き、［新しいシナリオ］を選びましょう。始まりのシーン「0」だけを持つシナリオが作成されます。
+
+![新しいシナリオの作成やテンプレートの読み込みを選ぶ作品ダイアログ](image/playground-11-work-menu-current.png)
 
 編集中のシナリオはブラウザー内に自動保存されます。作品を切り替える際にも、現在の編集内容を保存します。
 
@@ -142,6 +146,8 @@ https://snext1220.github.io/stext-next/playground/
 ### 分からない項目は［？］で確認
 
 入力欄の横にある［？］を押すと、その項目のヘルプを開けます。表形式の項目では、列見出しの［？］から説明を確認できます。
+
+![タイトルの書き方を説明するヘルプ画面](image/playground-help-current.png)
 
 上部の［ヘルプ］からは、説明全体の目次を開けます。
 

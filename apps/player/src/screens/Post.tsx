@@ -89,8 +89,8 @@ export function Post({ section }: { section?: string }) {
           triggerClassName="doc-float"
           src={`${import.meta.env.BASE_URL}manual/image/playground-12-submit-current.png`}
           alt="作品名、シナリオID、ZIP作成、提出情報の入力欄が並ぶ提出画面"
-          width={1600}
-          height={1000}
+          width={760}
+          height={900}
         />
         <ol className="doc-steps">
           <li>

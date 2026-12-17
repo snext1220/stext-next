@@ -264,6 +264,11 @@ describe('guide and toolbox pages', () => {
   it('offers the recruitments and the creator materials on their own pages', () => {
     const { container } = render(<Recruit />);
     expect(container.querySelectorAll('.recruit')).toHaveLength(5);
+    expect(
+      [...container.querySelectorAll('.recruit h3')].some((heading) =>
+        heading.textContent?.includes('scenario-authoring-kit'),
+      ),
+    ).toBe(false);
     expect(container.querySelector('.recruit.closed h3')?.textContent).toContain('ドラゴンモード');
     cleanup();
     const materials = render(<Materials />);

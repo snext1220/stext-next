@@ -7,8 +7,20 @@ const RECRUITS: {
   banner: string;
   closed?: boolean;
   body: string[];
+  guide?: string;
   wiki?: string;
 }[] = [
+  /*
+  {
+    title: 'AIと、シナリオを作ろう！「scenario-authoring-kit」体験キャンペーン',
+    banner: 'banner/ai-scenario-authoring-660x80.png',
+    body: [
+      'シナリオ制作用プロジェクト「scenario-authoring-kit」を使い、原案の整理、物語と分岐の設計、草稿づくり、検査・試遊までを体験する企画です。',
+      'AIに丸ごと任せて一度に出力するだけではありません。作者自身が世界や人物、物語の筋を決め、AIの提案を吟味して選び、必要な修正を重ねます。最後は自分で読み、遊び、作品の品質に責任を持って仕上げる制作を歓迎します。',
+    ],
+    guide: 'https://snext1220.github.io/stext-next/manual/ai-authoring.html',
+  },
+  */
   {
     title: 'SText 3周年＆30シナ到達記念！連作「幕末ソーサリアン」',
     banner: 'banner/baku.png',
@@ -75,6 +87,11 @@ export function Recruit() {
             {r.body.map((p) => (
               <p key={p}>{p}</p>
             ))}
+            {r.guide && (
+              <p>
+                始め方は<ExtLink href={r.guide}>AI制作マニュアル</ExtLink>をご覧ください。
+              </p>
+            )}
             {r.wiki && (
               <p>
                 詳しくは<ExtLink href={r.wiki}>募集 Wiki</ExtLink>を参照してください。

@@ -4,7 +4,7 @@
     "title": "新・天の神々たち",
     "v2": true,
     "ai": {
-      "text": "none",
+      "text": "partial",
       "image": "full",
       "bgm": "none"
     },
