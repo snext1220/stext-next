@@ -217,14 +217,16 @@ describe('guide and toolbox pages', () => {
   it('explains how to post and points to the creator materials', () => {
     const { container } = render(<Post />);
     const playgroundImage = screen.getByRole('img', {
-      name: 'Playgroundの全体画面。左側にフロー図、右側に選択中のシーン編集欄が表示されている',
+      name: 'Playgroundの画面。左側に分岐したフロー図、右側に選択肢の編集欄が表示されている',
     });
-    expect(playgroundImage.getAttribute('src')).toBe('/manual/image/01-playground.png');
+    expect(playgroundImage.getAttribute('src')).toBe(
+      '/manual/image/playground-04-branching-current.png',
+    );
     expect(playgroundImage.parentElement?.classList.contains('doc-float')).toBe(true);
     const submitImage = screen.getByRole('img', {
       name: '作品名、シナリオID、ZIP作成、提出情報の入力欄が並ぶ提出画面',
     });
-    expect(submitImage.getAttribute('src')).toBe('/manual/image/12-submit.png');
+    expect(submitImage.getAttribute('src')).toBe('/manual/image/playground-12-submit-current.png');
     expect(submitImage.parentElement?.classList.contains('doc-float')).toBe(true);
     expect(
       screen.getByRole('link', { name: 'GitHub から投稿する（要ログイン）' }).getAttribute('href'),

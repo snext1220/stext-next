@@ -40,10 +40,10 @@ export function Post({ section }: { section?: string }) {
         <ImagePreview
           className="doc-float"
           triggerClassName="doc-float"
-          src={`${import.meta.env.BASE_URL}manual/image/01-playground.png`}
-          alt="Playgroundの全体画面。左側にフロー図、右側に選択中のシーン編集欄が表示されている"
-          width={1280}
-          height={900}
+          src={`${import.meta.env.BASE_URL}manual/image/playground-04-branching-current.png`}
+          alt="Playgroundの画面。左側に分岐したフロー図、右側に選択肢の編集欄が表示されている"
+          width={1600}
+          height={1000}
         />
         <p>
           Playground は、ブラウザーで動くシナリオの編集環境です。
@@ -87,10 +87,10 @@ export function Post({ section }: { section?: string }) {
         <ImagePreview
           className="doc-float"
           triggerClassName="doc-float"
-          src={`${import.meta.env.BASE_URL}manual/image/12-submit.png`}
+          src={`${import.meta.env.BASE_URL}manual/image/playground-12-submit-current.png`}
           alt="作品名、シナリオID、ZIP作成、提出情報の入力欄が並ぶ提出画面"
-          width={760}
-          height={820}
+          width={1600}
+          height={1000}
         />
         <ol className="doc-steps">
           <li>
