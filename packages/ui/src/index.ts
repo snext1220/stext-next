@@ -6,6 +6,7 @@
  */
 export { BrandTitle } from './BrandTitle.js';
 export type { BrandTitleProps } from './BrandTitle.js';
+export { FC2Counter } from './FC2Counter.js';
 export { Parchment, Pentagram, tornPath, type ParchmentProps } from './Parchment.js';
 export {
   SceneText,

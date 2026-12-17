@@ -10,6 +10,7 @@ import type { Scenario } from '@stext/schema';
 import {
   BattlePanel,
   ChoiceList,
+  FC2Counter,
   HeroPanel,
   ItemsPanel,
   MagicPanel,
@@ -621,6 +622,9 @@ export function Play({
           }}
         />
       )}
+      <footer className="fc2-hidden-footer">
+        <FC2Counter />
+      </footer>
     </div>
   );
 }

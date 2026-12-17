@@ -54,12 +54,16 @@ vi.mock('./Splitter.js', () => ({
 }));
 
 beforeEach(() => {
+  const counterSource = document.createElement('span');
+  counterSource.id = 'fc2-counter-source';
+  document.body.append(counterSource);
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
 
 afterEach(() => {
   cleanup();
+  document.getElementById('fc2-counter-source')?.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -118,6 +122,7 @@ it('opens the Playground manual in a separate tab from the header', async () => 
   expect(manual.getAttribute('target')).toBe('_blank');
   expect(manual.getAttribute('rel')).toBe('noopener noreferrer');
   expect(manual.nextElementSibling?.textContent?.trim()).toBe('ヘルプ');
+  expect(document.querySelector('.fc2-hidden-footer .fc2-counter')).toBeTruthy();
 });
 
 it('prevents Backspace navigation only outside editable fields in the editor', async () => {

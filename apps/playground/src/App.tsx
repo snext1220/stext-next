@@ -3,6 +3,7 @@ import {
   validateScenarioDraft,
   type DraftScenario as Scenario,
 } from '@stext/schema';
+import { FC2Counter } from '@stext/ui';
 import {
   useCallback,
   useEffect,
@@ -1151,6 +1152,9 @@ export function App() {
           }}
         />
       )}
+      <footer className="fc2-hidden-footer">
+        <FC2Counter />
+      </footer>
     </div>
   );
 }

@@ -3305,6 +3305,24 @@ img.doc-banner {
   font-size: 0.7rem;
   color: var(--on-desk-soft);
 }
+#fc2-counter-source {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.55em;
+  opacity: 0.55;
+  vertical-align: middle;
+}
+#fc2-counter-source:not(.fc2-counter-active) {
+  display: none;
+}
+#fc2-counter-source img {
+  display: block;
+  width: auto;
+  height: 12px;
+}
+.fc2-hidden-footer {
+  display: none !important;
+}
 .save-dialog-backdrop {
   position: fixed;
   inset: 0;

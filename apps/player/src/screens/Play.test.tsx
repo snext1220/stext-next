@@ -41,6 +41,9 @@ const scenario: Scenario = {
 
 beforeEach(() => {
   localStorage.clear();
+  const counterSource = document.createElement('span');
+  counterSource.id = 'fc2-counter-source';
+  document.body.append(counterSource);
   vi.spyOn(AudioDirector.prototype, 'playBgm').mockImplementation(() => {});
   vi.spyOn(AudioDirector.prototype, 'playSe').mockImplementation(() => {});
 });
@@ -49,6 +52,7 @@ afterEach(() => {
   cleanup();
   document.cookie =
     'stext_cache_random_player-random-cache-test0=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  document.getElementById('fc2-counter-source')?.remove();
   vi.restoreAllMocks();
 });
 
@@ -71,6 +75,12 @@ function renderPlay() {
   );
   return { ...result, scroll, onSettings };
 }
+
+it('includes the counter in a hidden footer', () => {
+  renderPlay();
+
+  expect(document.querySelector('.fc2-hidden-footer .fc2-counter')).toBeTruthy();
+});
 
 describe('gods feature demonstrations', () => {
   function renderGods(sceneId: string, flags: string[] = [], hp?: number) {

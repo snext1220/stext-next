@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScenarioEntry } from '../data.js';
 import { App } from '../App.js';
 import { About } from './About.js';
@@ -32,7 +32,16 @@ vi.mock('../data.js', () => ({
   loadScenario: () => Promise.reject(new Error('test scenario load failure')),
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  const source = document.createElement('span');
+  source.id = 'fc2-counter-source';
+  document.body.append(source);
+});
+
+afterEach(() => {
+  cleanup();
+  document.getElementById('fc2-counter-source')?.remove();
+});
 
 describe('Music', () => {
   it('shows which listed scenarios use each track and plays the chosen one', async () => {
@@ -382,6 +391,7 @@ describe('Footer', () => {
     expect(
       screen.getByRole('link', { name: 'シナリオへの感想・ご意見' }).getAttribute('href'),
     ).toBe('#/library/quest');
+    expect(document.querySelector('.footer-copy .fc2-counter')).toBeTruthy();
   });
 
   it('matches the guide menu and omits the staff page', () => {

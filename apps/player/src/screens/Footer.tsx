@@ -1,3 +1,4 @@
+import { FC2Counter } from '@stext/ui';
 import { siteImageUrl } from '../config.js';
 import { CONTACTS } from '../links.js';
 import { href } from '../router.js';
@@ -47,7 +48,9 @@ export function Footer() {
           <a href={href({ name: 'links' })}>歴史展示室</a>
           <a href={href({ name: 'gallery' })}>画廊</a>
         </nav>
-        <p className="footer-copy">2017–, SORCERIAN Next Team</p>
+        <p className="footer-copy">
+          2017–, SORCERIAN Next Team <FC2Counter />
+        </p>
       </div>
     </footer>
   );
