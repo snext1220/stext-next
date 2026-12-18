@@ -40,7 +40,7 @@ const LEVEL_ICONS = [level1, level2, level3, level4, level5];
 const NATIVE_MARK_DESCRIPTION = 'NT勲章は、NText向けに対応したシナリオの目印です。';
 const AI_CONTENT_ORDER = ['text', 'image', 'bgm'] as const;
 const AI_CONTENT_LABELS: Record<keyof NonNullable<ScenarioEntry['ai']>, string> = {
-  text: 'シナリオ',
+  text: 'テキスト',
   image: '画像',
   bgm: '楽曲',
 };

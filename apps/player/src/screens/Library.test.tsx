@@ -201,7 +201,7 @@ describe('Library', () => {
         await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
       );
       expect(screen.getByRole('dialog').textContent).toContain(
-        '※本作では、シナリオ、画像の作成にAIを利用しています。',
+        '※本作では、テキスト、画像の作成にAIを利用しています。',
       );
       unmount();
 
@@ -211,7 +211,7 @@ describe('Library', () => {
         await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
       );
       expect(screen.getByRole('dialog').textContent).toContain(
-        '※本作では、シナリオ、及び、一部画像、楽曲の作成にAIを利用しています。',
+        '※本作では、テキスト、及び、一部画像、楽曲の作成にAIを利用しています。',
       );
     } finally {
       delete entries[1]!.ai;
