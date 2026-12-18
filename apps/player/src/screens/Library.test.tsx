@@ -167,7 +167,7 @@ describe('Library', () => {
     expect(screen.getByRole('link', { name: '結果だけを確認' }).getAttribute('href')).toBe(
       'https://docs.google.com/forms/d/e/1FAIpQLSdemo/viewanalytics',
     );
-    expect(dialog.textContent).toContain('※本作では、一部画像の作成にAIを利用しています。');
+    expect(dialog.textContent).toContain('※本作では、一部画像の制作にAIを利用しています。');
 
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -201,7 +201,7 @@ describe('Library', () => {
         await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
       );
       expect(screen.getByRole('dialog').textContent).toContain(
-        '※本作では、テキスト、画像の作成にAIを利用しています。',
+        '※本作では、テキスト、画像の制作にAIを利用しています。',
       );
       unmount();
 
@@ -211,7 +211,7 @@ describe('Library', () => {
         await screen.findByRole('button', { name: '「プレアオブ・ドールズ」の詳細を表示' }),
       );
       expect(screen.getByRole('dialog').textContent).toContain(
-        '※本作では、テキスト、及び、一部画像、楽曲の作成にAIを利用しています。',
+        '※本作では、テキスト、及び、一部画像、楽曲の制作にAIを利用しています。',
       );
     } finally {
       delete entries[1]!.ai;

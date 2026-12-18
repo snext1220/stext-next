@@ -60,7 +60,7 @@ function aiUsageNote(ai: NonNullable<ScenarioEntry['ai']>): string | null {
       : full.length > 0
         ? full.join('、')
         : `一部${partial.join('、')}`;
-  return `※本作では、${content}の作成にAIを利用しています。`;
+  return `※本作では、${content}の制作にAIを利用しています。`;
 }
 
 function levelLabel(level: number) {
