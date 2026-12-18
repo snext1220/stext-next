@@ -459,6 +459,7 @@ writeFileSync(
     '',
   ].join('\n'),
 );
+writeFileSync(`${site}/robots.txt`, `Sitemap: ${siteBaseUrl}sitemap.xml\n`);
 console.log(
-  `site/ を作りました（プレイヤー、案内ページ、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml）`,
+  `site/ を作りました（プレイヤー、案内ページ、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml、robots.txt）`,
 );

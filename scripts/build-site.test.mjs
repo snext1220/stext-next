@@ -219,6 +219,8 @@ test('公開ページを生成し、サイトマップとページ内リンク�
     const sitemap = readFileSync(path.join(fixture, 'site', 'sitemap.xml'), 'utf8');
     assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
     assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+    const robots = readFileSync(path.join(fixture, 'site', 'robots.txt'), 'utf8');
+    assert.equal(robots, 'Sitemap: https://snext1220.github.io/stext-next/sitemap.xml\n');
     for (const url of [
       'https://snext1220.github.io/stext-next/',
       'https://snext1220.github.io/stext-next/playground/',
