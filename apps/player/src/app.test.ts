@@ -4,10 +4,21 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bgmUrl, imageUrl, seUrl, siteImageUrl } from './config.js';
 import type { ScenarioEntry } from './data.js';
 import { BGM_GROUPS, bgmUsage } from './music.js';
-import { href, parseRoute } from './router.js';
+import { documentTitle, href, parseRoute } from './router.js';
 import { loadGame, loadGlobal, loadSettings, saveGame, saveGlobal } from './storage.js';
 
 describe('router', () => {
+  it('creates a page title for play and non-play routes', () => {
+    expect(documentTitle({ name: 'play', id: 'scepter' }, '白きリオンサガ')).toBe(
+      '白きリオンサガ | ソーサリアン NText',
+    );
+    expect(documentTitle({ name: 'create', id: 'baku01' }, '幕末ソーサリアン')).toBe(
+      '幕末ソーサリアン | ソーサリアン NText',
+    );
+    expect(documentTitle({ name: 'post' })).toBe('制作工房 | ソーサリアン NText');
+    expect(documentTitle({ name: 'library' })).toBe('書庫 | ソーサリアン NText');
+  });
+
   it('reads and writes hash routes', () => {
     expect(parseRoute('#/play/scepter')).toEqual({ name: 'play', id: 'scepter' });
     expect(parseRoute('#/create/baku01')).toEqual({ name: 'create', id: 'baku01' });

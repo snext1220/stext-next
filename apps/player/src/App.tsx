@@ -5,7 +5,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AudioDirector } from './audio.js';
 import { loadScenario } from './data.js';
 import { MANUALS } from './links.js';
-import { href, navigate, useRoute, type Route } from './router.js';
+import { documentTitle, href, navigate, useRoute, type Route } from './router.js';
 import { Create } from './screens/Create.js';
 import { Footer } from './screens/Footer.js';
 import { Library } from './screens/Library.js';
@@ -68,6 +68,10 @@ export function App() {
     if (settings.theme === 'system') root.removeAttribute('data-theme');
     else root.setAttribute('data-theme', settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    document.title = documentTitle(route);
+  }, [route]);
 
   useEffect(() => {
     if (route.name !== 'play') audio.stop();
@@ -226,6 +230,10 @@ function ScenarioRoute({
       setError(e instanceof Error ? e.message : String(e)),
     );
   }, [id]);
+
+  useEffect(() => {
+    if (scenario) document.title = documentTitle({ name: mode, id }, scenario.meta.title);
+  }, [scenario, mode, id]);
 
   if (error) {
     return (

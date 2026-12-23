@@ -22,6 +22,31 @@ export type Route =
   | { name: 'about'; section?: string }
   | { name: 'post'; section?: string };
 
+export const SITE_TITLE = 'ソーサリアン NText';
+
+const PAGE_TITLES: Partial<Record<Route['name'], string>> = {
+  library: '書庫',
+  records: '冒険の記録',
+  convert: '変換所',
+  merge: '分冊シナリオ分割・統合所',
+  music: '音楽室',
+  materials: '制作者向けの素材',
+  recruit: '募集中の企画',
+  links: '歴史展示室',
+  gallery: '画廊',
+  staff: '作り手たち',
+  about: 'ソーサリアン NTextとは？',
+  post: '制作工房',
+};
+
+export function documentTitle(route: Route, scenarioTitle?: string): string {
+  if (route.name === 'create' || route.name === 'play') {
+    return scenarioTitle ? `${scenarioTitle} | ${SITE_TITLE}` : SITE_TITLE;
+  }
+  const pageTitle = PAGE_TITLES[route.name];
+  return pageTitle ? `${pageTitle} | ${SITE_TITLE}` : SITE_TITLE;
+}
+
 /** 以前は案内・投稿の章だったもの（#/about/staff など）。今は別の画面 */
 const MOVED = new Map<string, Route>([
   ['about/stext', { name: 'about' }],
