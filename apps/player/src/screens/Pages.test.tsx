@@ -263,12 +263,35 @@ describe('guide and toolbox pages', () => {
 
   it('offers the recruitments and the creator materials on their own pages', () => {
     const { container } = render(<Recruit />);
-    expect(container.querySelectorAll('.recruit')).toHaveLength(5);
-    expect(
-      [...container.querySelectorAll('.recruit h3')].some((heading) =>
-        heading.textContent?.includes('scenario-authoring-kit'),
-      ),
-    ).toBe(false);
+    expect(container.querySelectorAll('.recruit')).toHaveLength(6);
+    const campaigns = [
+      {
+        title: 'NText 物語設計ラボ with AI',
+        url: 'https://github.com/snext1220/stext-next/wiki/%E3%80%8CNText-%E7%89%A9%E8%AA%9E%E8%A8%AD%E8%A8%88%E3%83%A9%E3%83%9C-with-AI%E3%80%8D%E5%9F%B7%E7%AD%86%E8%80%85%E5%8B%9F%E9%9B%86',
+        tag: 'AIx',
+      },
+      {
+        title: 'Playground100祭',
+        url: 'https://github.com/snext1220/stext-next/wiki/NText-Playground%E3%83%AA%E3%83%AA%E3%83%BC%E3%82%B9%E8%A8%98%E5%BF%B5%E4%BC%81%E7%94%BB%E3%80%8C%E3%83%97%E3%83%AC%E3%82%B0%E3%83%A9100%E7%A5%AD%E3%80%8D%E5%9F%B7%E7%AD%86%E8%80%85%E5%8B%9F%E9%9B%86',
+        tag: 'プレグラ100',
+      },
+      {
+        title: 'ミニミニ30祭',
+        url: 'https://github.com/snext1220/stext-next/wiki/%E3%83%9F%E3%83%8B%E3%83%9F%E3%83%8B30%E7%A5%AD-%E2%80%94-NText%E3%81%A7%E5%B0%8F%E3%81%95%E3%81%AA%E7%89%A9%E8%AA%9E%E3%81%AB%E6%8C%91%E6%88%A6%E3%81%97%E3%82%88%E3%81%86%EF%BC%81',
+        tag: 'ミニ30',
+      },
+    ];
+    for (const { title, url, tag } of campaigns) {
+      const heading = screen.getByRole('heading', { name: new RegExp(title) });
+      const article = heading.closest('article');
+      expect(article?.querySelector('a[href="' + url + '"]')?.textContent).toBe('募集 Wiki');
+      expect(article?.textContent).toContain(tag);
+    }
+    const bakumatsu = screen.getByRole('heading', { name: /幕末ソーサリアン/ }).closest('article');
+    expect(bakumatsu?.querySelector('a')?.getAttribute('href')).toBe(
+      'https://github.com/snext1220/stext-next/wiki/%E9%80%A3%E4%BD%9C%E3%80%8C%E5%B9%95%E6%9C%AB%E3%82%BD%E3%83%BC%E3%82%B5%E3%83%AA%E3%82%A2%E3%83%B3%E3%80%8D%E5%9F%B7%E7%AD%86%E8%80%85%E5%8B%9F%E9%9B%86',
+    );
+    expect(screen.queryByRole('link', { name: 'AI制作マニュアル' })).toBeNull();
     expect(container.querySelector('.recruit.closed h3')?.textContent).toContain('ドラゴンモード');
     cleanup();
     const materials = render(<Materials />);

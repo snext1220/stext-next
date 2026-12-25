@@ -278,7 +278,7 @@ scenario.xml ─ readScenarioXml ─┐
 
 ### 5.4 packages/ui
 
-React の部品と [styles.css](../packages/ui/src/styles.css)（デザイントークン）です。部品はどれも props を受け取って描画するだけで、エンジンを直接は呼びません。見た目の基準は [prototype/design/index.html](../prototype/design/index.html)（「夜の書見台」）です。
+React の部品と [styles.css](../packages/ui/src/styles.css)（デザイントークン）です。部品はどれも props を受け取って描画するだけで、エンジンを直接は呼びません。デザインコンセプト「夜の書見台」は[移行計画](migration-plan.md#4-uiデザイン刷新方針)に記録しています。
 
 ### 5.5 packages/cli と scripts
 

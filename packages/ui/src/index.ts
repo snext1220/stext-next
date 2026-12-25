@@ -1,7 +1,7 @@
 /**
  * @stext/ui — SORCERIAN Text の React コンポーネント。
  *
- * デザインは prototype/design/index.html（「夜の書見台」）を基準にしている。
+ * デザインコンセプトは「夜の書見台」。
  * スタイルは '@stext/ui/styles.css' を読み込む。
  */
 export { BrandTitle } from './BrandTitle.js';

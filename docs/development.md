@@ -98,7 +98,6 @@ CI（`.github/workflows/ci.yml`）は、プルリクエストと `main` への p
 | `packages/ui`     | `@stext/ui`      | Browser   | React コンポーネント                             |
 | `apps/player`     | `@stext/player`  | Browser   | プレイヤーアプリ（Vite + React）                 |
 | `apps/playground` | `@stext/playground` | Browser | シナリオの編集環境（Vite + React + React Flow）  |
-| `prototype/`      | —                | Browser   | デザインプロトタイプ（GitHub Pages で公開）      |
 | `scenarios/`      | —                | —         | 旧シナリオ。シナリオごとに `scenario.json`（`stext convert-all` の出力）と挿絵・BGM |
 | `assets/`         | —                | —         | 共通の画像・BGM・効果音（`assets/common/`）と、旧サイトの画像（`assets/site/`） |
 | `schema/`         | —                | —         | エディター補完用の JSON Schema（生成物、GitHub Pages で公開） |
@@ -267,7 +266,6 @@ Playground のヘルプ（各欄の「?」や項目名のダブルクリック�
 | `/stext-next/links/` | 歴史展示室（React画面から生成） |
 | `/stext-next/post/` | 制作工房（React画面から生成） |
 | `/stext-next/scenarios/<id>/` | 公開シナリオの紹介ページ |
-| `/stext-next/prototype/design/index.html` | デザインプロトタイプ（これまでと同じ URL） |
 | `/stext-next/schema/scenario.v2.json` | シナリオの JSON Schema（各シナリオの `$schema` が指す URL） |
 | `/stext-next/schema/scenario-index.v1.json` | 書庫一覧の JSON Schema（VS Code のワークスペース設定から参照） |
 

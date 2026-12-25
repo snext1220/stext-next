@@ -27,7 +27,6 @@
   - プレイヤーのマニュアル：https://snext1220.github.io/stext-next/manual/player.html
   - Playgroundのマニュアル：https://snext1220.github.io/stext-next/manual/playground.html
   - AI制作のマニュアル：https://snext1220.github.io/stext-next/manual/ai-authoring.html
-  - デザインプロトタイプ：https://snext1220.github.io/stext-next/prototype/design/index.html
   - JSON Schema：https://snext1220.github.io/stext-next/schema/scenario.v2.json
   - 書庫一覧 JSON Schema：https://snext1220.github.io/stext-next/schema/scenario-index.v1.json
 
@@ -102,7 +101,6 @@
 | `packages/ui` | `@stext/ui` | Browser | Parchment、SceneText（marked、旧記法の前処理、DOMPurify、html-react-parser）、ChoiceList、HeroPanel、MagicPanel、ItemsPanel、RecordPanel、StatusEditor、EnemyCard、Effect、Toasts、`styles.css`（デザイントークン） |
 | `apps/player` | `@stext/player` | Browser | プレイヤー（書庫、キャラ作成、冒険、戦闘、魔法。メニューは「案内所」（ソーサリアンTextとは？・冒険の記録・音楽室・資料室［画廊・作り手たち・関連リンク］）と「制作工房」（投稿ページへのリンク）。素材・募集中の企画・記録の変換所は投稿ページから案内。案内所・制作工房はプレイ画面以外、音切替はプレイ画面のみ、書庫・昼／夜は全画面で表示。フッターに CONTACT） |
 | `apps/playground` | `@stext/playground` | Browser | シナリオの編集環境（React Flow、dagre） |
-| `prototype/` | — | — | デザインプロトタイプ |
 | `scenarios/` | — | — | シナリオの原本。旧形式からの変換作品を含め `scenario.json` が原本。作品ごとに挿絵（`capture/`）・BGM（`bgm/`）をまとめる。`REPORT.md` は過去の変換レポート、`index.json` は書庫の一覧 |
 | `assets/` | — | — | どのシナリオでも使う共通の画像・BGM・効果音（`assets/common/`）と、旧サイトの画像（`assets/site/`。案内所の画面・フッターで使う） |
 | `schema/` | — | — | JSON Schema（生成物） |
@@ -181,7 +179,7 @@
 | 音楽室（`#/music`） | For Player「BGMを聴きたい」 | 共通 BGM 24曲（`assets/common/bgm/`）を用途ごとに並べて再生する。曲ごとに使っている書庫のシナリオ（`index.json` の `bgm`）を出す。効果音6種、SoundCloud のサウンドトラックへのリンク |
 | ソーサリアン Text とは（`#/about`、`#/about/sorcerian`） | 概要 | SORCERIAN Text とは（eGBP）、ソーサリアンとは |
 | 投稿（`#/post/<章>`） | 作品投稿 | Playground での作り方、投稿の手順（GitHub Discussions に返信）、zip の中身（stext/2 の構成） |
-| 募集中の企画（`#/recruit`） | 募集企画 | 募集企画5つ（ドラゴンモードは募集終了） |
+| 募集中の企画（`#/recruit`） | 募集企画 | 募集企画6つ（ドラゴンモード本編は募集終了） |
 | 関連リンク（`#/links`）・画廊（`#/gallery`）・作り手たち（`#/staff`） | 資料 | 寄せられた反応や紹介、イラスト、スタッフ |
 | 制作者向けの素材（`#/materials`） | For Creator | BGM 素材・キャラ画像素材集（`assets/common/face/` の24点）・書き方の資料 |
 | フッター | CONTACT | X、公式マニュアル、質問・要望箱、GitHub、シナリオへの感想（`#/library/quest` でアンケートのあるシナリオだけの書庫を開く）。冒険の画面では出さない |

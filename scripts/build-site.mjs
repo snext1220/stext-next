@@ -2,7 +2,6 @@
 //
 //   site/                  プレイヤー（apps/player/dist。scenarios/（シナリオと挿絵・BGM）と assets/（共通の素材）を含む）
 //   site/playground/       Playground（シナリオの編集環境。シナリオと素材はプレイヤーのものを使う）
-//   site/prototype/        デザインプロトタイプ（これまでと同じ URL）
 //   site/schema/           シナリオの JSON Schema（各シナリオの $schema が指す URL）
 //   site/manual/           マニュアル・案内・シナリオ紹介のドキュメント一覧
 //   site/download/         シナリオ制作用 AI プロジェクト
@@ -109,7 +108,6 @@ for (const dist of [player, playground]) {
 rmSync(site, { recursive: true, force: true });
 cpSync(player, site, { recursive: true });
 cpSync(playground, `${site}/playground`, { recursive: true });
-cpSync(root('prototype'), `${site}/prototype`, { recursive: true });
 cpSync(root('schema'), `${site}/schema`, { recursive: true });
 buildScenarioAuthoringKit(`${site}/download/scenario-authoring-kit.zip`);
 
@@ -445,7 +443,6 @@ const sitemapUrls = [
   `${siteBaseUrl}playground/`,
   `${siteBaseUrl}manual/`,
   ...manuals.map(({ slug }) => `${siteBaseUrl}manual/${slug}.html`),
-  `${siteBaseUrl}prototype/design/index.html`,
   ...publicScenarios.map(({ id }) => `${siteBaseUrl}scenarios/${encodeURIComponent(id)}/`),
   ...appPages.map(({ slug }) => `${siteBaseUrl}${slug}/`),
 ];
@@ -461,5 +458,5 @@ writeFileSync(
 );
 writeFileSync(`${site}/robots.txt`, `Sitemap: ${siteBaseUrl}sitemap.xml\n`);
 console.log(
-  `site/ を作りました（プレイヤー、案内ページ、シナリオ紹介ページ、playground/、prototype/、schema/、manual/、sitemap.xml、robots.txt）`,
+  `site/ を作りました（プレイヤー、案内ページ、シナリオ紹介ページ、playground/、schema/、manual/、sitemap.xml、robots.txt）`,
 );

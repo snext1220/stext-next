@@ -133,8 +133,6 @@ test('公開ページを生成し、サイトマップとページ内リンク�
       writeFileSync(path.join(scenarioDist, id, 'scenario.json'), '{}');
     }
     writeFileSync(path.join(scenarioDist, 'demo', 'capture', 'intro.png'), '');
-    mkdirSync(path.join(fixture, 'prototype', 'design'), { recursive: true });
-    writeFileSync(path.join(fixture, 'prototype', 'design', 'index.html'), '');
     mkdirSync(path.join(fixture, 'schema'));
 
     execFileSync(process.execPath, [path.join(fixture, 'scripts', 'build-site.mjs')]);
@@ -228,7 +226,6 @@ test('公開ページを生成し、サイトマップとページ内リンク�
       ...['player', 'ai-authoring', ...slugs].map(
         (slug) => `https://snext1220.github.io/stext-next/manual/${slug}.html`,
       ),
-      'https://snext1220.github.io/stext-next/prototype/design/index.html',
       'https://snext1220.github.io/stext-next/scenarios/demo/',
       'https://snext1220.github.io/stext-next/scenarios/newer-demo/',
       'https://snext1220.github.io/stext-next/scenarios/undated-demo/',
@@ -239,6 +236,8 @@ test('公開ページを生成し、サイトマップとページ内リンク�
       assert.ok(sitemap.includes(`<loc>${url}</loc>`));
     }
     assert.doesNotMatch(sitemap, /\/scenarios\/(?:hidden|upcoming)\//);
+    assert.doesNotMatch(sitemap, /\/prototype\//);
+    assert.equal(existsSync(path.join(fixture, 'site', 'prototype')), false);
     for (const directory of ['scenarios', 'assets']) {
       assert.equal(
         existsSync(path.join(fixture, 'apps', 'player', 'dist', directory, 'must-not-copy.txt')),

@@ -5,7 +5,7 @@
 > 本書は移行開始時の計画と検討経緯を記録したものです。フェーズ表・当時の「次のアクション」は現在の進捗や未完了タスクを示しません。現行の決定事項・進捗は [`project-notes.md`](project-notes.md)、開発手順は [`development.md`](development.md)、シナリオ形式は [`scenario-format.md`](scenario-format.md)、エンジンの使い方は [`engine.md`](engine.md) を参照してください。
 > 対象リポジトリ: `snext1220/stext-next`（v2 開発用）。移行前の jQuery 版は [`snext1220/stext`](https://github.com/snext1220/stext)（参照用）
 > 本書の `stext/sgml.js` などのパスは、現行リポジトリ `snext1220/stext` 内のパスです
-> デザインプロトタイプ: [`prototype/design/index.html`](../prototype/design/index.html)（ブラウザで直接開けます）
+> 当時のデザインプロトタイプは削除済みで、現在は公開していません。
 
 ---
 
