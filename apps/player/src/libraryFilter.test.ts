@@ -6,6 +6,8 @@ import {
   activeConditions,
   filterScenarios,
   initialLibraryFilter,
+  parseLibraryFilter,
+  serializeLibraryFilter,
   type LibraryFilter,
 } from './libraryFilter.js';
 
@@ -112,5 +114,33 @@ describe('filterScenarios', () => {
     expect(ids({ sort: 'updated' })).toEqual(['mid', 'new', 'old', 'nodate']);
     expect(ids({ sort: 'scenes' })).toEqual(['new', 'nodate', 'mid', 'old']);
     expect(ids({ sort: 'results', order: 'asc' })).toEqual(['new', 'mid', 'nodate', 'old']);
+  });
+});
+
+describe('library filter URLs', () => {
+  it('round-trips all conditions and the selected order', () => {
+    const filter: LibraryFilter = {
+      ...DEFAULT_FILTER,
+      series: '開幕 シリーズ',
+      keyword: '王さま&杖',
+      length: 'medium',
+      level: '3',
+      levelOp: 'gte',
+      clear: 'not_complete',
+      ntext: true,
+      quest: true,
+      sort: 'updated',
+      order: 'asc',
+    };
+
+    expect(parseLibraryFilter(serializeLibraryFilter(filter))).toEqual(filter);
+  });
+
+  it('uses defaults for absent or invalid selections', () => {
+    expect(parseLibraryFilter('?keyword=%E6%9D%96&sort=unknown&ntext=true')).toEqual({
+      ...DEFAULT_FILTER,
+      keyword: '杖',
+    });
+    expect(parseLibraryFilter(serializeLibraryFilter(DEFAULT_FILTER))).toEqual(DEFAULT_FILTER);
   });
 });

@@ -11,9 +11,11 @@ import {
   activeConditions,
   filterScenarios,
   initialLibraryFilter,
+  parseLibraryFilter,
+  serializeLibraryFilter,
   type LibraryFilter,
 } from '../libraryFilter.js';
-import { href, navigate } from '../router.js';
+import { href, navigate, replaceLibrarySearch } from '../router.js';
 import { SaveDialog } from '../SaveDialog.js';
 import { loadGame, writePersistent, type Settings } from '../storage.js';
 import level1 from '../images/level1.png';
@@ -68,36 +70,37 @@ function levelLabel(level: number) {
   return `${level}${name ? `（${name}）` : ''}`;
 }
 
-/** 検索条件は、詳細から冒険に出て書庫に戻っても残す（ページを読み込み直すと既定に戻る） */
+/** URLに条件がない書庫を開いたときの初期表示順 */
 const initialFilter = initialLibraryFilter(Math.random);
-let lastFilter: LibraryFilter = initialFilter;
 
-/** quest：アンケートのあるシナリオだけに絞った状態で開く（#/library/quest。CONTACT から来たとき） */
+/** quest：従来のアンケート書庫URL（#/library/quest）から開いた状態 */
 export function Library({
   global,
   settings,
   quest = false,
+  search,
 }: {
   global: GlobalState;
   settings: Settings;
   quest?: boolean;
+  search?: string;
 }) {
   const [entries, setEntries] = useState<ScenarioEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState(() =>
-    quest ? { ...initialFilter, quest: true } : lastFilter,
+  const [filterState, setFilter] = useState(() =>
+    search !== undefined
+      ? parseLibraryFilter(search)
+      : quest
+        ? { ...initialFilter, quest: true }
+        : initialFilter,
   );
   const [detail, setDetail] = useState<ScenarioEntry | null>(null);
   const closeDetail = useCallback(() => setDetail(null), []);
   const update = (patch: Partial<LibraryFilter>) => {
     const next = { ...filter, ...patch };
-    lastFilter = next;
     setFilter(next);
+    replaceLibrarySearch(serializeLibraryFilter(next));
   };
-
-  useEffect(() => {
-    if (quest) lastFilter = { ...initialFilter, quest: true };
-  }, [quest]);
 
   useEffect(() => {
     loadIndex().then(setEntries, (e: unknown) =>
@@ -113,11 +116,27 @@ export function Library({
     () => [...new Set(listed.map((e) => e.series).filter((s): s is string => Boolean(s)))],
     [listed],
   );
-  const shown = useMemo(() => filterScenarios(listed, filter, global), [listed, filter, global]);
+  const hasUnavailableSeries =
+    entries !== null && Boolean(filterState.series) && !seriesList.includes(filterState.series);
+  const filter = hasUnavailableSeries ? { ...filterState, series: '' } : filterState;
+  const shown = useMemo(
+    () =>
+      filterScenarios(
+        listed,
+        hasUnavailableSeries ? { ...filterState, series: '' } : filterState,
+        global,
+      ),
+    [listed, filterState, hasUnavailableSeries, global],
+  );
   const conditions = activeConditions(filter);
 
   const recent = settings.recent ? loadGame(settings.recent) : undefined;
   const recentEntry = entries?.find((e) => e.id === settings.recent);
+
+  useEffect(() => {
+    if (hasUnavailableSeries)
+      replaceLibrarySearch(serializeLibraryFilter({ ...filterState, series: '' }));
+  }, [filterState, hasUnavailableSeries]);
 
   if (error) {
     return (

@@ -356,6 +356,20 @@ describe('Menu', () => {
 });
 
 describe('header controls', () => {
+  it('restores the library conditions from the current URL', async () => {
+    window.location.hash = '#/library?keyword=%E7%8E%8B%E6%A7%98&sort=updated&order=asc';
+    render(<App />);
+
+    expect(((await screen.findByLabelText('検索キーワード')) as HTMLInputElement).value).toBe(
+      '王様',
+    );
+    expect((screen.getByLabelText('並び順') as HTMLSelectElement).value).toBe('updated');
+    expect((screen.getByLabelText('並びの向き') as HTMLSelectElement).value).toBe('asc');
+
+    cleanup();
+    window.location.hash = '';
+  });
+
   it('links to the player manual in a new tab only on the play screen', () => {
     window.location.hash = '#/records';
     render(<App />);

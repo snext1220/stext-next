@@ -33,6 +33,43 @@ export const DEFAULT_FILTER: LibraryFilter = {
   order: 'desc',
 };
 
+function oneOf<T extends string>(value: string | null, values: readonly T[], fallback: T): T {
+  return values.find((candidate) => candidate === value) ?? fallback;
+}
+
+/** URLクエリから書庫の検索条件を復元する。不正な選択値は既定値にする */
+export function parseLibraryFilter(search: string): LibraryFilter {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  return {
+    series: params.get('series') ?? '',
+    keyword: params.get('keyword') ?? '',
+    length: oneOf(params.get('length'), ['short', 'medium', 'long', 'epic'], ''),
+    level: oneOf(params.get('level'), ['1', '2', '3', '4', '5'], ''),
+    levelOp: oneOf(params.get('levelOp'), ['gte', 'eq', 'lte'], 'eq'),
+    clear: oneOf(params.get('clear'), ['not_clear', 'not_complete', 'clear', 'complete'], ''),
+    ntext: params.get('ntext') === '1',
+    quest: params.get('quest') === '1',
+    sort: oneOf(params.get('sort'), ['published', 'updated', 'scenes', 'results'], 'published'),
+    order: oneOf(params.get('order'), ['desc', 'asc'], 'desc'),
+  };
+}
+
+/** 検索条件を共有・復元できるクエリにする */
+export function serializeLibraryFilter(filter: LibraryFilter): string {
+  const params = new URLSearchParams();
+  if (filter.series) params.set('series', filter.series);
+  if (filter.keyword) params.set('keyword', filter.keyword);
+  if (filter.length) params.set('length', filter.length);
+  if (filter.level) params.set('level', filter.level);
+  if (filter.levelOp !== DEFAULT_FILTER.levelOp) params.set('levelOp', filter.levelOp);
+  if (filter.clear) params.set('clear', filter.clear);
+  if (filter.ntext) params.set('ntext', '1');
+  if (filter.quest) params.set('quest', '1');
+  params.set('sort', filter.sort);
+  params.set('order', filter.order);
+  return `?${params.toString()}`;
+}
+
 export function initialLibraryFilter(random: () => number): LibraryFilter {
   return { ...DEFAULT_FILTER, sort: random() < 0.5 ? 'published' : 'updated' };
 }

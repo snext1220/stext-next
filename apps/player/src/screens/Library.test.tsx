@@ -44,11 +44,14 @@ vi.mock('../data.js', () => ({
 
 const settings = { theme: 'system', fontSize: 'medium', fontFamily: 'mincho' } as const;
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  history.replaceState(null, '', '/');
+});
 afterEach(cleanup);
 
-function renderLibrary() {
-  return render(<Library global={emptyGlobalState()} settings={settings} />);
+function renderLibrary(search?: string) {
+  return render(<Library global={emptyGlobalState()} settings={settings} search={search} />);
 }
 
 describe('Library', () => {
@@ -248,7 +251,7 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: '条件クリア' }));
   });
 
-  it('shows the current order and filter count, retaining them on return and resetting to published', async () => {
+  it('updates the URL and restores the current order and filter after returning', async () => {
     const { container, unmount } = renderLibrary();
     await screen.findByRole('button', { name: '「新・消えた王様の杖」の詳細を表示' });
     const summary = () => container.querySelector('.lib-search > summary')!.textContent;
@@ -257,9 +260,12 @@ describe('Library', () => {
     fireEvent.change(screen.getByLabelText('難易度'), { target: { value: '3' } });
     expect(summary()).toContain('更新日 ↑');
     expect(summary()).toContain('1 件で絞り込み中');
+    expect(location.hash).toContain('level=3');
+    expect(location.hash).toContain('sort=updated');
+    expect(location.hash).toContain('order=asc');
     unmount();
 
-    const returned = renderLibrary();
+    const returned = renderLibrary(location.hash.slice(location.hash.indexOf('?')));
     expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
       '更新日 ↑',
     );
@@ -273,6 +279,34 @@ describe('Library', () => {
     expect(returned.container.querySelector('.lib-search > summary')!.textContent).toContain(
       '絞り込みなし',
     );
+    expect(location.hash).toBe('#/library?sort=published&order=desc');
+  });
+
+  it('restores every search field from a shared URL', async () => {
+    const search =
+      '?series=%E9%96%8B%E5%B9%95%E3%82%B7%E3%83%8A%E3%83%AA%E3%82%AA&keyword=%E7%8E%8B%E6%A7%98&level=3&levelOp=gte&ntext=1&sort=updated&order=asc';
+    const { container } = renderLibrary(search);
+    await screen.findByRole('button', { name: '「新・消えた王様の杖」の詳細を表示' });
+
+    expect((screen.getByLabelText('シリーズ名') as HTMLSelectElement).value).toBe('開幕シナリオ');
+    expect((screen.getByLabelText('検索キーワード') as HTMLInputElement).value).toBe('王様');
+    expect((screen.getByLabelText('難易度') as HTMLSelectElement).value).toBe('3');
+    expect((screen.getByLabelText('難易度の比べ方') as HTMLSelectElement).value).toBe('gte');
+    expect((screen.getByLabelText('NText純正のシナリオだけ') as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(container.querySelector('.lib-search > summary')!.textContent).toContain('更新日 ↑');
+    expect(
+      [...container.querySelectorAll('.book h2')].map((h) => h.firstChild?.textContent),
+    ).toEqual(['新・消えた王様の杖']);
+  });
+
+  it('ignores a series value that is no longer available', async () => {
+    renderLibrary('?series=removed-series&sort=updated&order=asc');
+    await screen.findByRole('button', { name: '「新・消えた王様の杖」の詳細を表示' });
+
+    expect((screen.getByLabelText('シリーズ名') as HTMLSelectElement).value).toBe('');
+    expect(location.hash).not.toContain('series=removed-series');
   });
 
   it('narrows the shelf with the search conditions and clears them', async () => {

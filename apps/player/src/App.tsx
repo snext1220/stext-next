@@ -158,10 +158,11 @@ export function App() {
       <main className="shell" ref={shellRef}>
         {route.name === 'library' && (
           <Library
-            key={route.quest ? 'quest' : 'all'}
+            key={route.search ?? (route.quest ? 'quest' : 'all')}
             global={global}
             settings={settings}
             quest={route.quest}
+            search={route.search}
           />
         )}
         {route.name === 'records' && <Records global={global} onGlobal={setGlobal} />}

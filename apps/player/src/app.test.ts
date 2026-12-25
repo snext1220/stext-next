@@ -57,6 +57,13 @@ describe('router', () => {
     expect(parseRoute('#/library/other')).toEqual({ name: 'library' });
     expect(href({ name: 'library', quest: true })).toBe('#/library/quest');
     expect(href({ name: 'library' })).toBe('#/library');
+    expect(parseRoute('#/library?keyword=%E6%9D%96&sort=updated')).toEqual({
+      name: 'library',
+      search: '?keyword=%E6%9D%96&sort=updated',
+    });
+    expect(href({ name: 'library', search: '?keyword=%E6%9D%96' })).toBe(
+      '#/library?keyword=%E6%9D%96',
+    );
   });
 });
 

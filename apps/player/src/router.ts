@@ -15,7 +15,7 @@ export const SIMPLE_PAGES = [
 export type SimplePage = (typeof SIMPLE_PAGES)[number];
 
 export type Route =
-  | { name: 'library'; quest?: boolean }
+  | { name: 'library'; quest?: boolean; search?: string }
   | { name: 'create'; id: string }
   | { name: 'play'; id: string }
   | { name: SimplePage }
@@ -62,7 +62,7 @@ const isSimple = (name: string | undefined): name is SimplePage =>
 
 /** 以前の URL なら、移った先の画面 */
 function movedRoute(hash: string): Route | undefined {
-  const [, name, id] = hash.replace(/^#/, '').split('/');
+  const [, name, id] = hash.replace(/^#/, '').split('?')[0]!.split('/');
   return MOVED.get(`${name}/${id ? decodeURIComponent(id) : ''}`);
 }
 
@@ -70,13 +70,21 @@ function movedRoute(hash: string): Route | undefined {
 export function parseRoute(hash: string): Route {
   const moved = movedRoute(hash);
   if (moved) return moved;
-  const [, name, id] = hash.replace(/^#/, '').split('/');
+  const fragment = hash.replace(/^#/, '');
+  const queryIndex = fragment.indexOf('?');
+  const path = queryIndex < 0 ? fragment : fragment.slice(0, queryIndex);
+  const search = queryIndex < 0 ? undefined : fragment.slice(queryIndex);
+  const [, name, id] = path.split('/');
   if ((name === 'play' || name === 'create') && id) return { name, id: decodeURIComponent(id) };
   if (isSimple(name)) return { name };
   if (name === 'about' || name === 'post')
     return id ? { name, section: decodeURIComponent(id) } : { name };
   // #/library/quest は、アンケートのあるシナリオだけを並べた書庫
-  if (name === 'library' && id === 'quest') return { name, quest: true };
+  if (name === 'library') {
+    if (id === 'quest' && search === undefined) return { name, quest: true };
+    if ((id === undefined || id === 'quest') && search !== undefined) return { name, search };
+    if (id === undefined) return { name };
+  }
   return { name: 'library' };
 }
 
@@ -91,6 +99,7 @@ export function href(route: Route): string {
         ? `#/${route.name}/${encodeURIComponent(route.section)}`
         : `#/${route.name}`;
     case 'library':
+      if (route.search !== undefined) return `#/library${route.search}`;
       return route.quest ? '#/library/quest' : '#/library';
     default:
       return `#/${route.name}`;
@@ -99,6 +108,11 @@ export function href(route: Route): string {
 
 export function navigate(route: Route) {
   location.hash = href(route);
+}
+
+/** 書庫の条件変更では履歴を増やさず、現在のURLだけを書き換える */
+export function replaceLibrarySearch(search: string) {
+  history.replaceState(history.state, '', `#/library${search}`);
 }
 
 export function useRoute(): Route {
