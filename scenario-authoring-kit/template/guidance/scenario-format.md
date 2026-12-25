@@ -108,4 +108,4 @@
 
 ## 確認
 
-Playground に JSON を読み込み、素材を別途登録して［検査］と［試遊］を使います。形式・参照の検査と、人が主要ルートを遊ぶ確認は別です。ZIP は直接読み込めません。詳細は [Playground マニュアル](https://snext1220.github.io/stext-next/manual/playground.html) を参照してください。
+Playground に JSON を読み込む場合は、素材を別途登録して［検査］と［試遊］を使います。Playground 標準形式の ZIP なら、作品と含まれる素材を直接読み込めます。形式・参照の検査と、人が主要ルートを遊ぶ確認は別です。詳細は [Playground マニュアル](https://snext1220.github.io/stext-next/manual/playground.html) を参照してください。

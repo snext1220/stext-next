@@ -14,8 +14,9 @@
 ## 現状と参照元
 
 - 正式なシナリオ形式は JSON の `stext/2`。[シナリオ形式リファレンス](../scenario-format.md)と[シナリオ JSON Schema](../../schema/scenario.v2.json)がある。
-- [新規制作](../../.github/skills/scenario-creation/SKILL.md)、[挿絵候補の選定](../../.github/skills/scenario-illustration-selection/SKILL.md)、[挿絵作成](../../.github/skills/scenario-illustration/SKILL.md)、[シナリオ改善](../../.github/skills/scenario-improvement/SKILL.md)の既存スキルは本リポジトリの構成・ツールに依存する部分がある。制作上の考え方を参考にし、外部の制作者向けに必要な範囲を整理する。
-- [Playground の保存・エクスポート](../manual-playground-save-export.md)では、作品 ZIP 内にシナリオ ID のフォルダーと `scenario.json`、必要な素材を置く。ZIP を Playground に直接読み込むことはできず、展開後に JSON の読み込みと素材の登録が必要。
+- 制作者向けキットには、リポジトリ管理系を除くシナリオ制作スキルを含める。対象は新規制作、既存作品の改善、謎解き、挿絵候補の選定、挿絵作成、v1移行、完成前の確認、試遊・ルート検証、音声演出、戦闘バランス検証、投稿前チェックとする。書庫一覧の登録など管理側の操作、Issue対応、個別仕様承認、Push前確認は対象外とする。
+- [新規制作](../../.github/skills/scenario-creation/SKILL.md)、[挿絵候補の選定](../../.github/skills/scenario-illustration-selection/SKILL.md)、[挿絵作成](../../.github/skills/scenario-illustration/SKILL.md)、[シナリオ改善](../../.github/skills/scenario-improvement/SKILL.md)、[謎解き](../../.github/skills/scenario-puzzle/SKILL.md)、[v1移行](../../.github/skills/scenario-v1-migration/SKILL.md)の既存スキルは本リポジトリの構成・ツールに依存する部分がある。制作上の考え方を参考にし、外部の制作者向けに必要な範囲を整理する。
+- [Playground の保存・エクスポート](../manual-playground-save-export.md)では、作品 ZIP 内にシナリオ ID のフォルダーと `scenario.json`、必要な素材を置く。Playground 標準形式の ZIP は直接読み込める。JSON 単体を読み込んだ場合は素材を別途登録する。
 - 現在の `stext validate` / `stext play` は[開発手順](../development.md)にあるリポジトリ内の CLI であり、CLI パッケージは非公開。外部でそのままインストールできる前提にしない。
 - 書庫一覧への登録は管理側の運用であり、[一覧登録スキル](../../.github/skills/scenario-index-entry/SKILL.md)を制作者向け環境にそのまま含めることは前提としない。
 - [素材の説明](../../assets/README.md)では素材の作者とライセンスを各作品の `licence` に記載しているとされる。ただし、公開されていることや素材のクレジットの存在だけから、作品本文や素材の再配布・AI 利用を一律に許諾済みとは判断しない。
@@ -26,7 +27,7 @@
 
 - 制作者が自身の作業場所に AI 用プロジェクトを用意し、使い始めるための手段と日本語の案内。
 - シナリオの形式・制作・素材・検査・試遊に必要な知識と、既存シナリオを参考にする方法。
-- 以下の三つの制作支援。名称やファイルの配置は未決定。
+- 以下を主な制作支援とし、改善・謎解き・挿絵候補・v1移行なども独立したスキルとして提供する。
   1. 原案からのシナリオ制作。
   2. 挿絵候補の提案と、作者承認後の画像作成支援。
   3. 完成間近のシナリオの確認と改善提案。
@@ -108,7 +109,7 @@
 - `scenario.json` は編集・実行共通の原本とし、`format: "stext/2"` を使う。ID とフォルダー名の整合性を確認する。
 - 本文の画像参照などと実ファイルを照合し、不足・未使用の素材を報告する。共通素材や外部 URL は、作品 ZIP に自動同梱されるとは扱わない。
 - 作業場所では `作品/<シナリオID>/` に作品を置き、AI 用設定と手順はその外に置く。Playground に JSON と素材を読み込み、ZIP を出力する。
-- Playground に持ち込む場合は、JSON の読み込みと素材の登録をそれぞれ行う。ZIP の作成や提出・公開が自動的に完了したと誤認させない。
+- Playground に JSON 単体を持ち込む場合は、JSON の読み込みと素材の登録をそれぞれ行う。標準形式の ZIP なら、作品と含まれる素材を直接読み込める。ZIP の作成や提出・公開が自動的に完了したと誤認させない。
 
 ## 検証・安全な利用
 
@@ -141,16 +142,16 @@
 
 - 配布物の入手からセットアップ、最初の制作依頼、出力先の確認までを、対象と決めた環境で手順どおりに実施できる。
 - 新規作品の作成・既存作品の持ち込み・画像保存まで、リポジトリ外のプロジェクトで作業でき、本リポジトリに変更が生じないことを確認する。
-- VS Code の GitHub Copilot と Claude Code 拡張のそれぞれで共通の制作知識と三つの支援を参照できることを確認する。自動認識・画像生成など製品固有の能力は、実際に確認した範囲を報告する。
+- VS Code の GitHub Copilot と Claude Code 拡張のそれぞれで共通の制作知識と各支援を参照できることを確認する。自動認識・画像生成など製品固有の能力は、実際に確認した範囲を報告する。
 - 原案の不足事項の確認、構成の承認前に制作を始めないこと、挿絵の承認前に画像を生成・配置しないこと、改善提案のみで作品を変更しないことを確認する。
 - 新規作品と既存作品の両方について、標準構造、JSON・素材参照、既存ファイルの保護、実施可能な形式・整合性検査を確認する。
-- 作品の JSON と素材を Playground へ持ち込み、検査・試遊できることを確認する。ZIP を直接読み込めると誤案内しない。
+- 作品の JSON と素材を Playground へ持ち込み、検査・試遊できることを確認する。Playground 標準形式の ZIP も直接読み込めることを案内する。
 - 外部接続不可、画像生成不可、検査手段がない場合に、未実施を明示して再開方法を示す。参考作品を同梱しないことと利用条件、資料の更新手順を確認する。
 - 完了条件を満たすための対象環境、検査・試遊の具体的な方法と対応範囲は、未決事項の回答に合わせて確定する。
 
 ## 実装と確認状況
 
-- `scenario-authoring-kit/template/` に共通手順と各 AI の入口を置き、`scripts/build-scenario-authoring-kit.mjs` が明示したファイルだけで ZIP を作る。サイトのビルド時に `download/scenario-authoring-kit.zip` を生成する。
+- 共通手順は `scenario-authoring-kit/shared/` を原本とし、リポジトリ内スキルと `scenario-authoring-kit/template/` の各 AI の入口から参照する。`scripts/build-scenario-authoring-kit.mjs` が明示したテンプレートと共通手順だけで ZIP を作り、共通手順を ZIP 内の `guidance/shared/` に含める。サイトのビルド時に `download/scenario-authoring-kit.zip` を生成する。
 - ZIP の内容・参考作品の除外・必須ファイル不足時の失敗、形式例の検証、サイトへの組み込みを自動テストで確認した。
 - Windows と macOS の VS Code で両拡張によるスキル認識・作品制作を通して行う確認、Playground への実作品の持ち込みと試遊、GitHub Pages への公開後のダウンロードは未確認。自動テストの結果と区別する。
 

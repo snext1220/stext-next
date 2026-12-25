@@ -15,7 +15,11 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
   const fixture = mkdtempSync(path.join(tmpdir(), 'stext-kit-'));
   try {
     const template = path.join(fixture, 'scenario-authoring-kit', 'template');
+    const shared = path.join(fixture, 'scenario-authoring-kit', 'shared');
     cpSync(path.join(root, 'scenario-authoring-kit', 'template'), template, { recursive: true });
+    cpSync(path.join(root, 'scenario-authoring-kit', 'shared'), shared, { recursive: true });
+    const common = path.join(shared, 'common.md');
+    writeFileSync(common, `${readFileSync(common, 'utf8')}\n配布確認用の共通方針\n`);
     mkdirSync(path.join(template, 'scenarios', 'reference'), { recursive: true });
     writeFileSync(path.join(template, 'scenarios', 'reference', 'scenario.json'), '{}');
 
@@ -26,27 +30,110 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
       'README.md',
       'CLAUDE.md',
       '.github/copilot-instructions.md',
-      ...['scenario-creation', 'scenario-illustration', 'scenario-review'].flatMap((name) => [
-        `.github/skills/${name}/SKILL.md`,
-        `.claude/skills/${name}/SKILL.md`,
-      ]),
+      ...[
+        'scenario-creation',
+        'scenario-improvement',
+        'scenario-puzzle',
+        'scenario-illustration',
+        'scenario-illustration-selection',
+        'scenario-v1-migration',
+        'scenario-review',
+        'scenario-submission-check',
+        'scenario-playtest',
+        'scenario-audio',
+        'scenario-battle-balance',
+      ].flatMap((name) => [`.github/skills/${name}/SKILL.md`, `.claude/skills/${name}/SKILL.md`]),
       ...[
         'common.md',
         'scenario-creation.md',
+        'scenario-improvement.md',
+        'scenario-puzzle.md',
         'scenario-illustration.md',
+        'scenario-illustration-selection.md',
+        'scenario-v1-migration.md',
         'scenario-review.md',
+        'scenario-submission-check.md',
+        'scenario-playtest.md',
+        'scenario-audio.md',
+        'scenario-battle-balance.md',
         'scenario-format.md',
         'route-verification.md',
         'references.md',
       ].map((name) => `guidance/${name}`),
+      ...[
+        'common.md',
+        'scenario-creation.md',
+        'scenario-improvement.md',
+        'scenario-puzzle.md',
+        'scenario-illustration.md',
+        'scenario-illustration-selection.md',
+        'scenario-v1-migration.md',
+        'scenario-submission-check.md',
+        'scenario-playtest.md',
+        'scenario-audio.md',
+        'scenario-battle-balance.md',
+        'patterns.md',
+      ].map((name) => `guidance/shared/${name}`),
     ].map((name) => `scenario-authoring-kit/${name}`);
     assert.deepEqual(Object.keys(archive).sort(), expected.sort());
-    for (const name of ['scenario-creation', 'scenario-illustration', 'scenario-review']) {
+    for (const name of Object.keys(archive).filter((entry) =>
+      entry.startsWith('scenario-authoring-kit/guidance/shared/'),
+    )) {
+      assert.deepEqual(
+        Buffer.from(archive[name]),
+        readFileSync(path.join(shared, path.posix.basename(name))),
+      );
+    }
+    for (const name of Object.keys(archive).filter(
+      (entry) =>
+        entry.startsWith('scenario-authoring-kit/guidance/') &&
+        entry.endsWith('.md') &&
+        !entry.endsWith('/scenario-format.md'),
+    )) {
+      const text = strFromU8(archive[name]);
+      for (const match of text.matchAll(/\]\(([^)]+)\)/g)) {
+        const target = match[1].split('#')[0];
+        if (!target || /^[a-z]+:/i.test(target)) continue;
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(name), target));
+        assert.ok(Object.hasOwn(archive, resolved), `${name}: ${target}`);
+      }
+    }
+    assert.match(
+      strFromU8(archive['scenario-authoring-kit/guidance/shared/common.md']),
+      /配布確認用の共通方針/,
+    );
+    for (const name of [
+      'scenario-creation',
+      'scenario-improvement',
+      'scenario-puzzle',
+      'scenario-illustration',
+      'scenario-illustration-selection',
+      'scenario-v1-migration',
+      'scenario-review',
+      'scenario-submission-check',
+      'scenario-playtest',
+      'scenario-audio',
+      'scenario-battle-balance',
+    ]) {
       const copilot = strFromU8(archive[`scenario-authoring-kit/.github/skills/${name}/SKILL.md`]);
       const claude = strFromU8(archive[`scenario-authoring-kit/.claude/skills/${name}/SKILL.md`]);
       assert.equal(copilot, claude);
       assert.match(copilot, new RegExp(`guidance/${name}\\.md`));
+      if (name !== 'scenario-review') {
+        const guide = strFromU8(archive[`scenario-authoring-kit/guidance/${name}.md`]);
+        assert.ok(guide.includes(`shared/${name}.md`), name);
+        const repoSkill = readFileSync(
+          path.join(root, '.github', 'skills', name, 'SKILL.md'),
+          'utf8',
+        );
+        assert.ok(repoSkill.includes(`scenario-authoring-kit/shared/${name}.md`), name);
+        assert.ok(repoSkill.includes('scenario-authoring-kit/shared/common.md'), name);
+      }
     }
+    assert.match(
+      strFromU8(archive['scenario-authoring-kit/guidance/common.md']),
+      /shared\/common\.md/,
+    );
     const creation = strFromU8(archive['scenario-authoring-kit/guidance/scenario-creation.md']);
     const references = strFromU8(archive['scenario-authoring-kit/guidance/references.md']);
     assert.match(creation, /\[apart\]\(references\.md\)/);
@@ -56,6 +143,18 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
     );
     assert.match(references, /閲覧・参照と、本文の AI サービスへの送信は許諾済み/);
     assert.match(references, /モデル学習の許諾を意味しません/);
+    for (const excluded of [
+      'scenario-index-entry',
+      'issue-answer',
+      'individual-improvement',
+      'pre-push-check',
+      'manual-screenshot-capture',
+    ]) {
+      assert.equal(
+        Object.hasOwn(archive, `scenario-authoring-kit/.github/skills/${excluded}/SKILL.md`),
+        false,
+      );
+    }
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
@@ -66,6 +165,23 @@ test('必須のテンプレートが欠けている場合は作成に失敗す�
   try {
     const output = path.join(fixture, 'kit.zip');
     assert.throws(() => buildScenarioAuthoringKit(output, fixture), /ENOENT/);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test('共通ガイダンスが欠けている場合は作成に失敗する', () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), 'stext-kit-shared-missing-'));
+  try {
+    cpSync(
+      path.join(root, 'scenario-authoring-kit', 'template'),
+      path.join(fixture, 'scenario-authoring-kit', 'template'),
+      { recursive: true },
+    );
+    assert.throws(
+      () => buildScenarioAuthoringKit(path.join(fixture, 'kit.zip'), fixture),
+      /ENOENT/,
+    );
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

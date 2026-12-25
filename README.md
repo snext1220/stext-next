@@ -96,6 +96,22 @@ node packages/cli/dist/bin.js play scenarios/scepter/scenario.json
 
 AI と協働して制作する場合は、[シナリオ制作用 AI プロジェクトをダウンロード](https://snext1220.github.io/stext-next/download/scenario-authoring-kit.zip)できます。展開して別フォルダーで利用し、[AI制作マニュアル](docs/manual-ai-authoring.md)または付属の README に従ってください。既存の参考作品・素材は同梱しません。
 
+配布キットに含まれるシナリオ制作スキルは次のとおりです。管理者向けの操作やリポジトリ管理は含めず、制作者自身の制作・確認作業に必要なものだけを同梱します。
+
+| スキル | 用途 |
+| --- | --- |
+| `scenario-creation` | 原案から新しいシナリオと分岐・戦闘・実績を作る |
+| `scenario-improvement` | 既存シナリオの物語、フラグ、ルート、再訪、バランスを改稿する |
+| `scenario-puzzle` | 手掛かり、正解・誤答、再挑戦、別解を持つ謎を作る |
+| `scenario-illustration-selection` | シナリオ本文と既存絵を調べ、挿絵候補を選ぶ |
+| `scenario-illustration` | 承認された場面の挿絵や代表画像を作成・保存する |
+| `scenario-v1-migration` | 旧 XML / 旧 Playground の作品を v2 の操作に合わせて移行する |
+| `scenario-review` | 完成前の本文、ルート、状態、素材を確認する |
+| `scenario-playtest` | 操作と状態変化に沿って試遊・ルートを検証する |
+| `scenario-audio` | BGM・効果音の演出と素材参照を検討する |
+| `scenario-battle-balance` | 戦闘の損耗や失敗率を条件ごとに検証する |
+| `scenario-submission-check` | 作品・素材・投稿情報と提出 ZIP を確認する |
+
 ブラウザで動くシナリオの編集環境（`apps/playground`）です。旧 Playground の代わりに、新しい形式（stext/2 の JSON）のシナリオを作れます。
 
 ```bash
