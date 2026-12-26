@@ -1,6 +1,6 @@
 # 個別仕様・調査資料
 
-機能単位の仕様や、改善候補・仕様ギャップの調査結果をまとめています。プロジェクト全体の方針や開発手順は、ひとつ上の [docs](../) を参照してください。
+機能単位の仕様や、改善候補・仕様ギャップの調査結果をまとめています。プロジェクト全体の方針や開発手順は、ひとつ上の [docs](../) を参照してください。新作シナリオの物語案などは [シナリオ構想資料](../scenarios/README.md) に分けています。
 
 | 文書 | 内容 |
 | --- | --- |
@@ -29,12 +29,6 @@
 | [gods-fruit-branches.md](./gods-fruit-branches.md) | 「新・天の神々たち」の果実探索の危険な分岐（実装済み） |
 | [gods-mountain-events.md](./gods-mountain-events.md) | 「新・天の神々たち」の山岳イベント削除・甲冑虫戦統合・石像報酬（実装済み） |
 | [gods-scene-grouping.md](./gods-scene-grouping.md) | 「新・天の神々たち」のシーン配置とBGMの整理（実装済み） |
-| [mirrorland-revision.md](./mirrorland-revision.md) | 「鏡の国のソーサリアン」の人物描写・謎解き改稿仕様（実装済み） |
-| [mirrorland-new-story.md](./mirrorland-new-story.md) | 「鏡の国のソーサリアン」を一から作り直す新物語案（承認済み・未実装） |
-| [mirrorland-story-detail.md](./mirrorland-story-detail.md) | 「鏡の国のソーサリアン」新物語のストーリー詳細（推敲中） |
-| [santa-present-story.md](./santa-present-story.md) | 「サンタクロースのプレゼント」のシナリオ案（提案中・未実装） |
-| [fishstone-new-story.md](./fishstone-new-story.md) | 新シナリオ「石の中の魚」の物語案（承認待ち・未実装） |
-| [sealsong-new-story.md](./sealsong-new-story.md) | 新シナリオ「封印の歌声」の物語案（承認待ち・未実装） |
 | [playground-markdown-editor.md](./playground-markdown-editor.md) | Playground 本文エディターの Markdown 入力補助仕様（実装済み） |
 | [playground-backspace-navigation.md](./playground-backspace-navigation.md) | Playground 編集中の Backspace によるページ離脱の防止仕様（実装済み） |
 | [playground-choice-condition-options.md](./playground-choice-condition-options.md) | Playground 選択肢条件の入力候補拡充仕様（実装済み） |

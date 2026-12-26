@@ -138,6 +138,7 @@ npm run dev:playground
 | [docs/manual-playground.md](docs/manual-playground.md) | Playgroundマニュアル |
 | [docs/manual-ai-authoring.md](docs/manual-ai-authoring.md) | AIとシナリオを作るためのマニュアル |
 | [docs/spec/README.md](docs/spec/README.md) | 個別仕様・改善調査・仕様ギャップ |
+| [docs/scenarios/README.md](docs/scenarios/README.md) | シナリオの構想（物語案・ストーリー詳細。真相を含む） |
 | [docs/code-reading-guide.md](docs/code-reading-guide.md) | コードの読み解き方（全体像・読む順番・処理の流れ） |
 | [docs/migration-plan.md](docs/migration-plan.md) | 移行計画と各フェーズの結果 |
 | [docs/project-notes.md](docs/project-notes.md) | 決定事項・開発ルール・進捗のまとめ |
