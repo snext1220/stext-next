@@ -18,7 +18,7 @@
 | 石の中の魚 | [物語案](./fishstone-new-story.md) | 承認待ち・未実装 |
 | 封印の歌声 | [物語案](./sealsong-new-story.md) | 承認待ち・未実装 |
 | 滅びゆく緑の森 | [ストーリー詳細](./greenforest-story-detail.md) | 承認待ち・未実装 |
-| 月明かりの鎮魂歌 | [ストーリー詳細](./moonlight-requiem-story-detail.md) | 承認待ち・未実装 |
+| 月明かりの鎮魂歌 | [ストーリー詳細](./moonlight-requiem-story-detail.md) | 第４稿・設定と規模は決定済み・未実装 |
 | 古代遺跡の謎 | [ストーリー詳細](./tofro-ruins-story-detail.md) | 承認待ち・未実装 |
 
 ## 既存作品の作り直し・改稿
