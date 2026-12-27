@@ -17,6 +17,13 @@
 | サンタクロースのプレゼント | [物語案](./santa-present-story.md) | 提案中・未実装 |
 | 石の中の魚 | [物語案](./fishstone-new-story.md) | 承認待ち・未実装 |
 | 封印の歌声 | [物語案](./sealsong-new-story.md) | 承認待ち・未実装 |
+| ルシフェルの水門 | [物語案](./lucifer-new-story.md) | 承認待ち・未実装 |
+| メデューサの首 | [物語案](./medusa-new-story.md) | 承認待ち・未実装 |
+| アマゾンの剣 | [物語案](./amazon-new-story.md) | 承認待ち・未実装 |
+| 美しき花嫁 | [物語案](./bride-new-story.md) | 承認待ち・未実装 |
+| 時の神殿 | [物語案](./timeshrine-new-story.md) | 承認待ち・未実装 |
+| トラベラーズ☆アウト（トライアスロン大会） | [物語案](./triathlon-new-story.md) | 承認待ち・未実装 |
+| それゆけ！ ドトーのトライアスロン（上と同じ大会の別案） | [物語案](./drastic-triathlon-new-story.md) | 承認待ち・未実装 |
 | 滅びゆく緑の森 | [ストーリー詳細](./greenforest-story-detail.md) | 承認待ち・未実装 |
 | 月明かりの鎮魂歌 | [ストーリー詳細](./moonlight-requiem-story-detail.md) | 第４稿・設定と規模は決定済み・未実装 |
 | 古代遺跡の謎 | [ストーリー詳細](./tofro-ruins-story-detail.md) | 承認待ち・未実装 |
