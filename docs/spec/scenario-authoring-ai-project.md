@@ -14,7 +14,7 @@
 ## 現状と参照元
 
 - 正式なシナリオ形式は JSON の `stext/2`。[シナリオ形式リファレンス](../scenario-format.md)と[シナリオ JSON Schema](../../schema/scenario.v2.json)がある。
-- 制作者向けキットには、リポジトリ管理系を除くシナリオ制作スキルを含める。対象は新規制作、既存作品の改善、謎解き、挿絵候補の選定、挿絵作成、v1移行、完成前の確認、試遊・ルート検証、音声演出、戦闘バランス検証、投稿前チェックとする。書庫一覧の登録など管理側の操作、Issue対応、個別仕様承認、Push前確認は対象外とする。
+- 制作者向けキットには、リポジトリ管理系を除くシナリオ制作スキルを含める。対象は物語構成案、新規制作、既存作品の改善、謎解き、挿絵候補の選定、挿絵作成、v1移行、完成前の確認、試遊・ルート検証、音声演出、戦闘バランス検証、投稿前チェックとする。書庫一覧の登録など管理側の操作、Issue対応、個別仕様承認、Push前確認は対象外とする。
 - [新規制作](../../.github/skills/scenario-creation/SKILL.md)、[挿絵候補の選定](../../.github/skills/scenario-illustration-selection/SKILL.md)、[挿絵作成](../../.github/skills/scenario-illustration/SKILL.md)、[シナリオ改善](../../.github/skills/scenario-improvement/SKILL.md)、[謎解き](../../.github/skills/scenario-puzzle/SKILL.md)、[v1移行](../../.github/skills/scenario-v1-migration/SKILL.md)の既存スキルは本リポジトリの構成・ツールに依存する部分がある。制作上の考え方を参考にし、外部の制作者向けに必要な範囲を整理する。
 - [Playground の保存・エクスポート](../manual-playground-save-export.md)では、作品 ZIP 内にシナリオ ID のフォルダーと `scenario.json`、必要な素材を置く。Playground 標準形式の ZIP は直接読み込める。JSON 単体を読み込んだ場合は素材を別途登録する。
 - 現在の `stext validate` / `stext play` は[開発手順](../development.md)にあるリポジトリ内の CLI であり、CLI パッケージは非公開。外部でそのままインストールできる前提にしない。
@@ -108,7 +108,7 @@
 
 - `scenario.json` は編集・実行共通の原本とし、`format: "stext/2"` を使う。ID とフォルダー名の整合性を確認する。
 - 本文の画像参照などと実ファイルを照合し、不足・未使用の素材を報告する。共通素材や外部 URL は、作品 ZIP に自動同梱されるとは扱わない。
-- 作業場所では `作品/<シナリオID>/` に作品を置き、AI 用設定と手順はその外に置く。Playground に JSON と素材を読み込み、ZIP を出力する。
+- 作業場所では `作品/<シナリオID>/` に作品を置き、AI 用設定と手順はその外に置く。物語構成案は真相を含むため `構想/<シナリオID>.md` に分け、提出物に含めない。Playground に JSON と素材を読み込み、ZIP を出力する。
 - Playground に JSON 単体を持ち込む場合は、JSON の読み込みと素材の登録をそれぞれ行う。標準形式の ZIP なら、作品と含まれる素材を直接読み込める。ZIP の作成や提出・公開が自動的に完了したと誤認させない。
 
 ## 検証・安全な利用

@@ -10,6 +10,7 @@ export const kitFiles = [
   '.github/copilot-instructions.md',
   'CLAUDE.md',
   ...[
+    'scenario-story',
     'scenario-creation',
     'scenario-improvement',
     'scenario-puzzle',
@@ -24,6 +25,7 @@ export const kitFiles = [
   ].flatMap((name) => [`.github/skills/${name}/SKILL.md`, `.claude/skills/${name}/SKILL.md`]),
   ...[
     'common.md',
+    'scenario-story.md',
     'scenario-creation.md',
     'scenario-improvement.md',
     'scenario-puzzle.md',
@@ -43,6 +45,7 @@ export const kitFiles = [
 
 const sharedFiles = [
   'common.md',
+  'scenario-story.md',
   'scenario-creation.md',
   'scenario-improvement.md',
   'scenario-puzzle.md',

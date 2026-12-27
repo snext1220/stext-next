@@ -31,6 +31,7 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
       'CLAUDE.md',
       '.github/copilot-instructions.md',
       ...[
+        'scenario-story',
         'scenario-creation',
         'scenario-improvement',
         'scenario-puzzle',
@@ -45,6 +46,7 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
       ].flatMap((name) => [`.github/skills/${name}/SKILL.md`, `.claude/skills/${name}/SKILL.md`]),
       ...[
         'common.md',
+        'scenario-story.md',
         'scenario-creation.md',
         'scenario-improvement.md',
         'scenario-puzzle.md',
@@ -62,6 +64,7 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
       ].map((name) => `guidance/${name}`),
       ...[
         'common.md',
+        'scenario-story.md',
         'scenario-creation.md',
         'scenario-improvement.md',
         'scenario-puzzle.md',
@@ -103,6 +106,7 @@ test('配布ZIPは必要な設定と共通手順だけを含み、参考作品�
       /配布確認用の共通方針/,
     );
     for (const name of [
+      'scenario-story',
       'scenario-creation',
       'scenario-improvement',
       'scenario-puzzle',

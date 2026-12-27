@@ -87,6 +87,7 @@ npm workspaces のモノレポ（`packages/*`、`apps/*`）。Node 22 以上。
 - 物語本文・選択肢・見出しは、その時点の観察・経験や人物から得た情報に基づける。仕様上の救済回数、安全性、未体験の報酬・結末を先読みして断定しない。既知の規則・約束や必要な操作指示・数値ルールは残す。
 - バッドエンドの危険予告は作品の意図に応じて判断し、予告しない危険も許容する。予告する場合は観察できる危険や既知の警告を示し、結末や救済の有無を先に断定しない。極力それぞれに実績を付け、数値調整は複数の能力値やダイスで実際の損耗・失敗率を検証する。
 - シナリオ制作・改善の[共通方針](../scenario-authoring-kit/shared/common.md)と、各スキルから参照する共通手順を確認する。
+- 新規シナリオや、物語の核から作り直す改稿では、本文や設定を作る前に、あらすじ、真相、人物、場面ごとの詳細ストーリー、台詞案、結末を物語構成案として `docs/scenarios/` にまとめ、承認を得る。手順は [scenario-story スキル](./skills/scenario-story/SKILL.md) を参照する。
 - シナリオの分析・改善手順は [scenario-improvement スキル](./skills/scenario-improvement/SKILL.md) を参照する。
 - 書庫一覧への新規登録は [scenario-index-entry スキル](./skills/scenario-index-entry/SKILL.md) を参照する。
 
